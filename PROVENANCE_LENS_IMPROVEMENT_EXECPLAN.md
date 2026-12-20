@@ -15,9 +15,11 @@ This plan follows [the N0–N6 plan](PROVENANCE_LENS_NEXT_EXECPLAN.md). Keep [th
 - [x] 2026-12-20 15:27 UTC — Checked local history, current uncommitted changes, remote main, Actions logs, build inputs, verification paths and outstanding N-series gates.
 - [x] 2026-12-20 15:27 UTC — Ran six Node suites and formatting. Retested the archived extension in Brave and its twelve WebAssembly fixtures. Reproduced the missing-module failure and two stale-result cases. Fresh native build blocked by missing Windows linker.
 - [x] 2026-12-20 16:40 UTC — P0 local implementation. Digest helper extracted, package inclusion required, CI precondition added and clean-source checks passed. Fresh Linux builds and installed-worker checks passed.
-- [ ] P0 external acceptance — run CI through installed-worker on the committed candidate after an authorized push. Windows native build still needs the MSVC tools.
+- [x] 2026-12-20 — P0 committed-candidate [CI run 50651722953](https://github.com/gwamoniak/provenance-lens/actions/runs/50651722953) passed for `54245dd`, including the installed worker. Windows native build still needs the MSVC tools.
 - [x] 2026-12-20 16:40 UTC — P1 implemented and tested locally. Ordered selections, scoped retries, sanitized labels, cleanup and interrupted-worker recovery.
 - [x] 2026-12-20 16:40 UTC — P2 investigation only. See [audit, certificate delta and maintenance findings](docs/reviews/P2_INVESTIGATION.md).
+- [x] 2026-12-20 — P2 maintenance implementation prepared locally. Audit and parser checks report separately. Review drafts get a recoverable handoff. Bundle validation rejects malformed and duplicate DER before replacement. Patched JSON, URL and rustix in the tracked lock.
+- [ ] P2 external acceptance — validate maintenance workflows on the candidate ref; review the independent SDK and certificate branches before any merge.
 - [ ] P2 — Restore dependency and certificate maintenance, run both fuzz targets and prepare separate review packets.
 - [ ] P3 — Compare a checked preview with a local original and explain the evidence difference.
 - [ ] P4 — Test the packaged extension through actual browser actions, including Mac installation.
@@ -283,7 +285,7 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 ## Outcomes & Retrospective
 
 
-The clean-source inspector and selection regressions now pass locally. Stopping a scan clears its retried result and leaves an independent selection intact. P0 awaits a committed-candidate CI run. P2 implementation, maintenance workflow validation and trust review remain open. P3 is not part of this change.
+The clean-source inspector and selection regressions pass locally and in CI. Stopping a scan clears its retried result and leaves an independent selection intact. [P2 maintenance evidence](docs/reviews/P2_IMPLEMENTATION.md) is available with independent local review candidates. The maintenance workflows still need a GitHub run. The trust list is not approved and the SDK fails the package budget. P3 is not part of this change.
 
 Revision 2026-12-20, implementation. Added local P0/P1 results and separate P2 investigation. The original findings and test snapshot above explain the regressions.
 

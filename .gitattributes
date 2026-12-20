@@ -8,3 +8,6 @@ fuzz/corpus_seed/*.svg -text
 
 # The reviewed dependency snapshot must have the same byte hash on every OS.
 Cargo.lock -text
+
+# Trust refresh also runs from Windows checkouts via WSL.
+scripts/update_trust_list.sh text eol=lf

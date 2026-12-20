@@ -53,6 +53,8 @@ jobs:
           node scripts/inspect_test.mjs
           node scripts/calibration_audit_test.mjs
           node scripts/package_checks_test.mjs
+          bash scripts/maintenance_review_test.sh
+          bash scripts/trust_refresh_test.sh
       - name: wasm32 type-check (extension engine surface)
         run: cargo check -p provenance-wasm --target wasm32-unknown-unknown --locked
       - name: Install wasm-pack 0.15.0
@@ -97,16 +99,47 @@ jobs:
   audit-and-fuzz:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: cargo audit (advisory only — enforcing is a maintainer decision)
+      - name: cargo audit (advisory only)
+        id: audit
         continue-on-error: true
         run: |
-          cargo install cargo-audit --locked
-          cargo audit
-      - name: Fuzz smoke, 5 minutes (enforcing)
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit --file Cargo.lock
+      - name: Report audit result
+        if: ${{ !cancelled() }}
+        env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
         run: |
+          echo "Dependency audit (advisory): $AUDIT_OUTCOME. See the audit step for details." >> "$GITHUB_STEP_SUMMARY"
+          sha256sum Cargo.lock >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare fuzz tools
+        id: fuzz-tools
+        run: |
+          test -n "$(find fuzz/corpus_seed -maxdepth 1 -type f -print -quit)"
           rustup toolchain install nightly --profile minimal
-          cargo install cargo-fuzz --locked
-          cargo +nightly fuzz run manifest_parsing fuzz/corpus fuzz/corpus_seed -- -max_total_time=300
-          cargo +nightly fuzz run registry_parsing -- -max_total_time=60 -max_len=2048
+          cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: Manifest parser fuzz (300 seconds)
+        run: bash scripts/fuzz_smoke.sh manifest_parsing
+      - name: Registry parser fuzz (60 seconds)
+        if: ${{ !cancelled() && steps.fuzz-tools.outcome == 'success' }}
+        run: bash scripts/fuzz_smoke.sh registry_parsing
+      - name: Audit the independently resolved fuzz lock
+        if: ${{ !cancelled() && hashFiles('fuzz/Cargo.lock') != '' }}
+        continue-on-error: true
+        run: |
+          status=0
+          cargo audit --file fuzz/Cargo.lock || status=$?
+          echo "Fuzz dependency audit (advisory): exit $status. See the audit step for details." >> "$GITHUB_STEP_SUMMARY"
+          sha256sum fuzz/Cargo.lock >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Retain fuzz logs and failure artifacts
+        if: ${{ !cancelled() && steps.fuzz-tools.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-results
+          path: |
+            fuzz/artifacts/
+            fuzz/Cargo.lock

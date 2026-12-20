@@ -1,5 +1,7 @@
 # Development status — Provenance Lens
 
+**2026-12-20 P2.** [P0/P1 CI passed](https://github.com/gwamoniak/provenance-lens/actions/runs/50651722953). [P2 maintenance and review evidence](docs/reviews/P2_IMPLEMENTATION.md) records the local maintenance work and independent trust-list and SDK candidates. The production anchor bundle and SDK pin on the maintenance branch are unchanged. The SDK review candidate exceeds the WASM package budget. No P2 branch is merged or published.
+
 **2026-12-20 implementation.** [P0 and P1](PROVENANCE_LENS_IMPROVEMENT_EXECPLAN.md) are implemented locally on `codex/p0-p1-browser-reliability` with the pending blob work. Six clean-source suites and the packaged Brave/Chromium worker tests passed, including an interrupted retry. Fedora WSL supplied the native build. Windows MSVC and committed-candidate CI remain open. [P2 investigation](docs/reviews/P2_INVESTIGATION.md) documents current dependency and trust review needs. No trust, release or main change. Earlier snapshots below are historical.
 
 **2026-12-20 review.** Start with [the proposed P0–P6 improvement plan](PROVENANCE_LENS_IMPROVEMENT_EXECPLAN.md). It covers the failed clean-checkout build, reproducible stale browser results, trust-list and dependency maintenance, and preview-to-download comparison. The Brave worker fix is on its feature branch. Blob support is still local work in progress. The earlier records below document their original dates and approval scopes.
