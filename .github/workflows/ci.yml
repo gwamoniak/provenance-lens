@@ -46,8 +46,10 @@ jobs:
           node scripts/registry_test.mjs
       - name: Extension JavaScript helpers
         run: |
+          test ! -e extension/pkg
           node scripts/scan_support_test.mjs
           node scripts/background_test.mjs
+          node scripts/page_blob_test.mjs
           node scripts/inspect_test.mjs
           node scripts/calibration_audit_test.mjs
           node scripts/package_checks_test.mjs

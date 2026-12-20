@@ -98,7 +98,7 @@
     button.type = "button";
     button.textContent = pill.text;
     const scope = entry?.retrievedAt
-      ? ` Fetched file checked at ${entry.retrievedAt}; displayed pixels were not verified.` : "";
+      ? ` ${entry.evidenceScope === "page-local-blob" ? "Page-local image bytes" : "Fetched file"} checked at ${entry.retrievedAt}; displayed pixels were not verified.` : "";
     button.title = pill.title + scope;
     button.setAttribute("aria-label", `Verify again and show details. ${button.title}`);
     const common = "pointer-events:auto;cursor:pointer;font:700 10px/1.4 system-ui,sans-serif;padding:1px 5px;border-radius:3px;letter-spacing:.5px;";
@@ -150,6 +150,7 @@
     scheduleLayout();
   });
   function stop() {
+    globalThis.__provenanceLensScanToken = null;
     enabled = false; starting = false; lifecycle++;
     io.disconnect(); ro.disconnect(); mutations.disconnect();
     for (const rec of images.values()) rec.host?.remove();
@@ -160,6 +161,7 @@
     starting = true;
     const version = ++lifecycle;
     token = crypto.randomUUID();
+    globalThis.__provenanceLensScanToken = token;
     try {
       const response = await api.runtime.sendMessage({ type: "pl-scan-start", token });
       if (version !== lifecycle) return;
@@ -181,11 +183,17 @@
   addEventListener("resize", scheduleLayout, { passive: true });
   addEventListener("pagehide", stop);
   addEventListener("pageshow", start);
-  api.runtime.onMessage.addListener((message, sender) => {
+  api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.id !== api.runtime.id) return;
     if (message?.type === "pl-scan-control") { if (message.enabled) start(); else stop(); }
-    if (message?.type === "pl-scan-refresh" && enabled) {
-      for (const img of images.keys()) if (source(img) === message.url) refresh(img, true);
+    if (message?.type === "pl-scan-current" || message?.type === "pl-scan-update") {
+      for (const [img, rec] of images) {
+        if (!current(img, rec, message.generation, message.url ?? rec.url, message.token)) continue;
+        if (message.type === "pl-scan-update") placePill(img, rec, message.pill, message.entry);
+        sendResponse({ current: true });
+        return;
+      }
+      sendResponse({ current: false });
     }
   });
   start();

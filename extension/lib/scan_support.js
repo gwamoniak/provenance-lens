@@ -16,7 +16,7 @@ export const ERROR_BADGE = { text: "ERR", color: "#000000" };
 
 /// What the toolbar action badge shows for a report entry.
 export function actionBadge(entry) {
-  return (entry.report && TIER_BADGE[entry.report.verdict]) || ERROR_BADGE;
+  return (entry.report && TIER_BADGE[entry.report.verdict]) || (entry.notFetched ? { text: "...", color: "#757575" } : ERROR_BADGE);
 }
 
 /// What a page pill shows for a report entry. Three kinds:

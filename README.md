@@ -51,13 +51,20 @@ N6 development packaging: `node scripts/package.mjs extension --development` or 
 
 Requires Rust 1.97.1 (pinned with the wasm32 target in `rust-toolchain.toml`), the committed `Cargo.lock`, Node.js 24.18.0 for JavaScript checks, and wasm-pack 0.15.0 for the extension engine. An offline build still needs these tools and the locked crate dependencies installed locally.
 
+On Windows, install the Visual Studio Build Tools **Desktop development with C++** workload with x64 MSVC and the Windows SDK. In an x64 Developer PowerShell, check `Get-Command cl.exe, link.exe` and confirm that the linker path belongs to MSVC. Rust also uses the host linker for build scripts when targeting WASM. On macOS, check `xcode-select -p` and `xcrun --find clang` for the Apple command-line tools.
+
+The Node helper tests below can run in a clean checkout before building the engine. Generated files under `extension/pkg` are needed only for loading the extension directly from source. Packaging builds its own copy.
+
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo test --workspace --locked
     cargo test -p provenance-core --no-default-features --locked
     node scripts/scan_support_test.mjs
     node scripts/background_test.mjs
+    node scripts/page_blob_test.mjs
     node scripts/inspect_test.mjs
+    node scripts/calibration_audit_test.mjs
+    node scripts/package_checks_test.mjs
     cargo check -p provenance-wasm --target wasm32-unknown-unknown --locked
     cargo run -p provenance-cli -- tiers
     cargo run -p provenance-cli -- verify photo.jpg     # exit: 0 verified / 10 indicated / 20 inconclusive / 30 tampered

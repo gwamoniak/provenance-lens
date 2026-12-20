@@ -10,21 +10,37 @@ import { credentialLines, appendLines } from "../lib/report_view.js";
 const api = typeof browser !== "undefined" ? browser : chrome;
 
 const TIER_CLASSES = ["verified", "indicated", "inconclusive", "tampered"];
+let revision = 0;
+let displayedId;
+
+function sourceLabel(srcUrl) {
+  try {
+    const url = new URL(srcUrl);
+    if (["http:", "https:"].includes(url.protocol)) return url.origin;
+    if (url.protocol === "blob:" && url.origin !== "null") return "Page-local image on " + url.origin;
+  } catch { /* No readable web origin. */ }
+  return "Selected image";
+}
 
 function render(entry) {
+  displayedId = entry?.observationId;
   const report = document.getElementById("report");
   const error = document.getElementById("error");
   report.hidden = true;
   error.hidden = true;
+  const grantButton = document.getElementById("grant-image-host");
+  grantButton.hidden = true;
+  grantButton.onclick = null;
   const again = document.getElementById("verify-again");
-  again.hidden = !entry?.srcUrl;
-  again.onclick = () => reverify(entry.srcUrl);
+  again.hidden = !entry?.observationId || !entry.srcUrl || (entry.srcUrl.startsWith("blob:") && !entry.pageContext);
+  again.disabled = false;
+  again.onclick = again.hidden ? null : () => reverify(entry.observationId);
   if (!entry) return;
 
   if (entry.report) {
-    document.getElementById("report-url").textContent = entry.srcUrl;
+    document.getElementById("report-url").textContent = sourceLabel(entry.srcUrl);
     document.getElementById("report-retrieval").textContent = entry.retrievedAt
-      ? `Fetched at ${entry.retrievedAt}. This result checks the fetched file; it does not verify the displayed pixels.`
+      ? `${entry.evidenceScope === "page-local-blob" ? "Read from this page's image data" : "Fetched"} at ${entry.retrievedAt}. This result checks the file bytes; it does not verify the displayed pixels.`
       : "This is an earlier result without a recorded retrieval time. Verify again to fetch the current file.";
     const phrase = document.getElementById("report-phrase");
     phrase.textContent = entry.report.phrase;
@@ -55,14 +71,11 @@ function render(entry) {
       : "Trust anchors: none configured — no signature chain can validate as trusted.";
     report.hidden = false;
   } else if (entry.error) {
-    document.getElementById("error-url").textContent = entry.srcUrl;
-    document.getElementById("error-message").textContent = `Error: ${entry.error}`;
+    document.getElementById("error-url").textContent = sourceLabel(entry.srcUrl);
+    document.getElementById("error-message").textContent = entry.notFetched ? entry.error : `Error: ${entry.error}`;
     // U7c: when the failure was "could not fetch the bytes", the fix the
     // user can actually take is granting the image's host — offered here,
     // where permissions.request runs inside a real user click.
-    const grantButton = document.getElementById("grant-image-host");
-    grantButton.hidden = true;
-    grantButton.onclick = null;
     if (entry.needsHostAccess && entry.srcUrl) {
       let host = "";
       let pattern;
@@ -78,13 +91,14 @@ function render(entry) {
       if (host) {
         grantButton.textContent = `Allow access to ${host} and verify`;
         grantButton.onclick = async () => {
+          const beforeGrant = revision;
           const granted = await api.permissions
             .request({ origins: [pattern] })
             .catch(() => false);
           // Re-verify through the background; failures are not cached, so
           // this is a fresh examination under the new grant. The result
           // arrives via storage.onChanged and re-renders this popup.
-          if (granted) reverify(entry.srcUrl);
+          if (granted && beforeGrant === revision) reverify(entry.observationId);
         };
         grantButton.hidden = false;
       }
@@ -93,14 +107,17 @@ function render(entry) {
   }
 }
 
-async function reverify(url) {
+async function reverify(observationId) {
+  const request = ++revision;
   const button = document.getElementById("verify-again");
   button.disabled = true;
   try {
-    const entry = await api.runtime.sendMessage({ type: "pl-reverify", url });
-    render(entry?.srcUrl ? entry : { srcUrl: url, error: entry?.error || "verification failed" });
-  } catch (err) { render({ srcUrl: url, error: String(err.message || err) }); }
-  finally { button.disabled = false; }
+    const reply = await api.runtime.sendMessage({ type: "pl-reverify", observationId });
+    // Only storage notifications publish results. Never paint a late reply.
+    if (reply?.error && !reply.srcUrl && (request === revision || (!displayedId && reply.expired))) render(reply);
+  } catch {
+    if (request === revision) render({ error: "Verification interrupted. Right-click the image again." });
+  } finally { if (request === revision) button.disabled = false; }
 }
 
 // U7c: per-site scanning controls. Shown only when the active tab is an
@@ -151,10 +168,13 @@ async function initScanControls() {
 }
 initScanControls();
 
-api.storage.session.get("lastResult").then(({ lastResult }) => render(lastResult));
 api.storage.onChanged.addListener((changes, area) => {
-  if (area === "session" && changes.lastResult) render(changes.lastResult.newValue);
+  if (area === "session" && changes.lastResult) {
+    revision++;
+    render(changes.lastResult.newValue);
+  }
 });
+api.storage.session.get("lastResult").then(({ lastResult }) => { if (!revision) render(lastResult); });
 
 // Engine presence is reported honestly; this never claims a capability.
 fetch(api.runtime.getURL("pkg/provenance_wasm_bg.wasm"), { method: "HEAD" })

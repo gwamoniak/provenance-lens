@@ -123,12 +123,13 @@ import {
   const marker = pillSpec(blocked);
   assert.equal(marker.kind, "not-examined");
   assert.equal(marker.title, blocked.error, "do not mislabel every network failure as missing permission");
-  assert.equal(actionBadge(blocked).text, "ERR", "action badge stays honest on errors");
+  assert.equal(actionBadge(blocked).text, "...", "unexamined files get a neutral badge, never a verdict");
 
   const broken = { srcUrl: "not a url", error: "engine is not bundled…" };
   const err = pillSpec(broken);
   assert.equal(err.kind, "error");
   assert.equal(err.title, "engine is not bundled…");
+  assert.equal(actionBadge(broken).text, "ERR", "engine failures remain errors");
 
   // An unknown verdict id (future tier, corrupted entry) must fall through
   // to ERR, never invent a tier pill.

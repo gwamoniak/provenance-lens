@@ -1,5 +1,5 @@
 import { MAX_ASSET_BYTES } from "../lib/scan_support.js";
-import { sha256 } from "../lib/engine.js";
+import { sha256 } from "../lib/digest.js";
 
 export function fileHint(file) {
   const types = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", svg: "image/svg+xml",

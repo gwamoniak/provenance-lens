@@ -98,7 +98,7 @@ h2 {
 .tiers .tampered    { border-left-color: #c62828; }
 
 /* U7c: scanning controls; deliberately plain — a button, not a promise. */
-.scan-button {
+.scan-button:not([hidden]) {
   display: block;
   margin: 6px 0;
   padding: 4px 10px;

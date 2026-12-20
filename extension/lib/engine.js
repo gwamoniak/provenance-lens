@@ -2,9 +2,7 @@
 // MV3 service workers prohibit dynamic import, including transitive imports.
 // Loading the JS statically does not initialize WASM or fetch the trust bundle.
 import init, { verify_bytes } from "../pkg/provenance_wasm.js";
-
-export const sha256 = async (bytes) => Array.from(new Uint8Array(
-  await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+import { sha256 } from "./digest.js";
 
 let pending;
 export function loadVerifier() {

@@ -62,7 +62,11 @@ try {
         const listeners = [];
         window.chrome = { runtime: { id: "test-extension", sendMessage: (message) => window.extensionMessage(message),
           onMessage: { addListener: (fn) => listeners.push(fn) } } };
-        window.control = (message) => listeners.forEach((fn) => fn(message, { id: "test-extension" }));
+        window.control = (message) => {
+          let reply;
+          listeners.forEach((fn) => fn(message, { id: "test-extension" }, value => { reply = value; }));
+          return reply;
+        };
         // Capture closed roots for assertions without changing their mode.
         const attachShadow = Element.prototype.attachShadow;
         window.pillRoots = [];
@@ -125,11 +129,19 @@ try {
       await expectPill("INC");
       assert.ok(requests.some((r) => r.type === "pl-show"), "native button works with keyboard activation");
       assert.ok(await page.evaluate(() => window.pills()[0].title.includes("displayed pixels were not verified")));
+      const selected = requests.findLast(r => r.type === "pl-show");
+      const currentSelection = () => page.evaluate(m => window.control({ ...m, type: "pl-scan-current" }), selected);
+      assert.equal((await currentSelection()).current, true);
+      await page.evaluate(m => window.control({ ...m, type: "pl-scan-update",
+        pill: { kind: "tier", text: "VER", title: "Test update", color: "#222" }, entry: {} }), selected);
+      await expectPill("VER");
 
       await page.evaluate(() => { window.saved = document.getElementById("subject"); window.saved.remove(); });
       await noPills();
+      assert.equal((await currentSelection()).current, false, "detached selections expire");
       await page.evaluate(() => { document.body.append(window.saved); });
       await expectPill("INC");
+      assert.equal((await currentSelection()).current, false, "reinsertion must not revive the old generation");
       hold = true;
       await page.evaluate(() => { document.getElementById("subject").src = "/delayed.png"; });
       await waitFor(() => waiting.length > 0);
