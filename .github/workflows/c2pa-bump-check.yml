@@ -3,7 +3,7 @@
 # validation surface and needs the maintainer's cryptography sign-off. The
 # SaltHash `checked_sub` fix first required by this workflow is now in the
 # 0.90.13 baseline; every later candidate must retain it. Only
-# actions/checkout + gh (built-in token) — no third-party actions.
+# GitHub actions and gh (built-in token) — no third-party actions.
 name: c2pa-bump-check
 
 on:
@@ -24,29 +24,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
       - name: Prepare or recover a separate SDK draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          manifest=crates/provenance-core/Cargo.toml
-          pin=$(sed -nE 's/^c2pa = \{ version = "=([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$manifest")
-          if [[ -z "$pin" ]]; then
-            echo 'Cannot prepare an SDK candidate from a manifest without an exact pin.' >&2
-            exit 1
-          fi
-          latest=$(curl -fsS --max-time 30 -A 'provenance-lens-bot (github actions)' https://crates.io/api/v1/crates/c2pa |
-            jq -er '.crate.max_stable_version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))')
-          echo "pinned=$pin latest=$latest" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$pin" == "$latest" || "$(printf '%s\n%s\n' "$pin" "$latest" | sort -V | tail -1)" != "$latest" ]]; then
-            echo 'No newer stable SDK.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          boxes=$(curl -fsS --max-time 30 "https://raw.githubusercontent.com/contentauth/c2pa-rs/c2pa-v$latest/sdk/src/jumbf/boxes.rs")
-          if ! grep -Fq 'checked_sub(header.size)' <<< "$boxes" || grep -Fq 'bytes_left -= header.size;' <<< "$boxes"; then
-            echo 'SDK candidate failed the existing SaltHash compatibility gate.' >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
+          source scripts/check_sdk_update.sh
           branch="bump-c2pa-${GITHUB_SHA:0:12}-$latest"
           body="$RUNNER_TEMP/c2pa-review.md"
           printf 'Proposed exact SDK update %s to %s. Verify receipt version, lockfile, WASM and validation semantics. Human cryptography sign-off is required before merge. The trust list is out of scope.\n' "$pin" "$latest" > "$body"

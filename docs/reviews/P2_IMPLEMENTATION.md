@@ -1,5 +1,13 @@
 # P2 maintenance implementation — 2026-12-20
 
+## 2026-12-26 validation update
+
+Push only `codex/p2-validation` to exercise normal CI, the scheduled audit and parser commands, and a read-only upstream preview. The preview fetches the official list into its disposable checkout and runs the same SDK version/compatibility check used by the draft workflow. It cannot push branches or open drafts. The simulated handoff tests cover draft recovery and denial; live PR creation and default-branch scheduling remain outside this rehearsal. Inspect each audit result separately, even on a green run. Fuzz logs and lock hashes are retained under per-target run directories.
+
+The reviews below describe the initial trials. The separate local trust worktree now holds sequence 9 (38 certificates; 12 additions and two removals vs the reviewed 28). The SDK worktree resolved the original size failure by using opt-level=z only during WASM packaging. Both packaged 0.92.10 engines measured 6,262,061 raw and 2,400,243 gzip and passed the offline lab in Chromium and Firefox. Neither change is present on the validation branch. Genuine issuer samples, historical timestamp policy, human sign-off and a combined retest remain required before release.
+
+## Original trial
+
 The [P0/P1 push run](https://github.com/gwamoniak/provenance-lens/actions/runs/50651722953) succeeded on `54245dd`, including the installed-worker step. GitHub skipped the optional model and scheduled jobs on that event. All three P2 changes start from that commit and are independent.
 
 | Branch | Scope |

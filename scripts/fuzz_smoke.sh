@@ -16,8 +16,8 @@ case "$target" in
   *) echo "usage: $0 manifest_parsing|registry_parsing" >&2; exit 2 ;;
 esac
 corpus="fuzz/corpus/$target"
-artifacts="fuzz/artifacts/$target"
-mkdir -p "$corpus" "$artifacts"
+mkdir -p "$corpus" "fuzz/artifacts/$target"
+artifacts=$(mktemp -d "fuzz/artifacts/$target/run.XXXXXX")
 start=$SECONDS
 status=0
 cargo +nightly fuzz run "$target" "$corpus" "${seeds[@]}" -- "${limits[@]}" \

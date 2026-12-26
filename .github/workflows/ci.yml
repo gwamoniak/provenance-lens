@@ -58,6 +58,7 @@ jobs:
           node scripts/calibration_audit_test.mjs
           node scripts/package_checks_test.mjs
           bash scripts/maintenance_review_test.sh
+          bash scripts/check_sdk_update_test.sh
           bash scripts/trust_refresh_test.sh
       - name: wasm32 type-check (extension engine surface)
         run: cargo check -p provenance-wasm --target wasm32-unknown-unknown --locked
@@ -128,8 +129,30 @@ jobs:
           PROVENANCE_LENS_BZH_ONNX: ${{ runner.temp }}/bzh.onnx
         run: cargo test -p provenance-core --features stable-signature --test stable_signature --locked -- --ignored
 
+  maintenance-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/p2-validation'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
+      - name: Check official list in this disposable checkout only
+        run: |
+          sh scripts/update_trust_list.sh
+          head -n 3 extension/trust/anchors.pem >> "$GITHUB_STEP_SUMMARY"
+      - name: Check upstream SDK without preparing a draft
+        if: ${{ !cancelled() }}
+        run: bash scripts/check_sdk_update.sh
+
   audit-and-fuzz:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/codex/p2-validation')
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

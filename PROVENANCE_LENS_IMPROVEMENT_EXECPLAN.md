@@ -20,7 +20,7 @@ This plan follows [the N0–N6 plan](PROVENANCE_LENS_NEXT_EXECPLAN.md). Keep [th
 - [x] 2026-12-20 16:40 UTC — P2 investigation only. See [audit, certificate delta and maintenance findings](docs/reviews/P2_INVESTIGATION.md).
 - [x] 2026-12-20 — P2 maintenance implementation prepared locally. Audit and parser checks report separately. Review drafts get a recoverable handoff. Bundle validation rejects malformed and duplicate DER before replacement. Patched JSON, URL and rustix in the tracked lock.
 - [ ] P2 external acceptance — validate maintenance workflows on the candidate ref; review the independent SDK and certificate branches before any merge.
-- [ ] P2 — Restore dependency and certificate maintenance, run both fuzz targets and prepare separate review packets.
+- [x] 2026-12-26 — P2 implementation: repaired maintenance, exercised both parser targets locally and prepared independent trust and SDK reviews. The validation branch adds read-only live checks and exercises the scheduled audit/fuzz job on push.
 - [ ] P3 — Compare a checked preview with a local original and explain the evidence difference.
 - [x] 2026-12-26 — Offline lab source, native checks and automatic browser gates for both packaged engines added locally. See [reproduction and release procedure](scripts/offline-lab/TEST-DESIGN.md). GitHub execution pending.
 - [ ] P4 — Test the packaged extension through actual browser actions, including Mac installation.
@@ -41,6 +41,8 @@ The browser worker in `extension/background.js` receives menu clicks and message
 
 
 ## Surprises & Discoveries
+
+The default branch's CI lacks manual dispatch. The existing maintenance workflows may open draft PRs. Rehearse upstream discovery without invoking the writing steps. Preserve prior parser logs in separate run directories.
 
 The lab's negative control produced 20/24 even though the four affected verdict labels matched. The table now names mismatched layer findings separately from verdict mismatches.
 
@@ -277,6 +279,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 ## Decision Log
 
+- 2026-12-26, P2 acceptance. Only a push to `codex/p2-validation` opts into the extra read-only preview and audit/fuzz jobs. No push of the independent SDK or trust reviews, merge, or approval is implied.
+
 - 2026-12-26, offline lab. Generate a portable lab beside each tested archive from its extracted binding and WASM. Use existing Playwright, synthetic vectors and reviewed extension trust; never add the test CA to a shipped package. Run on all regular CI events including tag pushes. No release publishing or change to trust policy.
 
 - 2026-12-20, implementation. Local branch `codex/p0-p1-browser-reliability` depends on the unmerged Brave worker fix and pending blob work. Preserve both in the shared project. Use session observation IDs for retry and revalidate the scan owner with the current content script. Never recover a lost scan by silently turning it into an independent check.
@@ -292,7 +296,7 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 Offline lab: development extension and npm archives were built in Fedora. Their labs ran separately on Windows: 24/24 each in Chromium and Firefox, including report and sample download checks and a separate loopback preview exercise. Fedora CLI: 27/27. Workflow passed actionlint. This is not a clean tagged Ubuntu run or installed-browser acceptance.
 
 
-The clean-source inspector and selection regressions pass locally and in CI. Stopping a scan clears its retried result and leaves an independent selection intact. [P2 maintenance evidence](docs/reviews/P2_IMPLEMENTATION.md) is available with independent local review candidates. The maintenance workflows still need a GitHub run. The trust list is not approved and the SDK fails the package budget. P3 is not part of this change.
+The clean-source inspector and selection regressions pass locally and in CI. Stopping a scan clears its retried result and leaves an independent selection intact. [P2 maintenance evidence](docs/reviews/P2_IMPLEMENTATION.md) is available with independent local review candidates. Both 0.92.8 and 0.92.10 SDK trials now fit the unchanged package budgets with size-first compilation. The sequence 9 trust list and SDK are not approved. P3 is not part of this change.
 
 Revision 2026-12-20, implementation. Added local P0/P1 results and separate P2 investigation. The original findings and test snapshot above explain the regressions.
 
