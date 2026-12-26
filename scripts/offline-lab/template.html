@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provenance Lens · Offline test lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182f33;background:#f4f6f3;font:16px/1.5 system-ui,sans-serif}
+main,header{width:min(1040px,93%);margin:auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid #ccd7d4}header b{letter-spacing:-.4px;font-size:19px}
+header span,small,summary{color:#48605e}small,.tag{font-weight:650;font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
+h1,h2,h3{line-height:1.15;letter-spacing:-.035em;margin:0}h1{font-size:clamp(34px,5vw,53px)}h2{font-size:24px}h3{font-size:19px}
+p{margin:10px 0}article{padding:38px 0 22px}article p{max-width:740px;color:#405754}
+section{padding:24px;border:1px solid #d6dfdb;border-radius:14px;background:white;margin:0 0 20px}
+button,a{font:inherit;font-weight:600;cursor:pointer;color:#115e58}button{background:white;border:1px solid #aebfba;padding:9px 15px;border-radius:8px}
+button:hover{background:#edf5f2}button:disabled{opacity:.55;cursor:default}#run{color:#fff;background:#115e58;border-color:#115e58}#run:hover{background:#174d47}
+.bar{background:#17383b;color:white;padding:22px;border-radius:12px;margin:12px 0 22px}.bar small{color:#adcac4}#score{font-variant-numeric:tabular-nums;font-weight:650;font-size:25px}
+.note{border-left:3px solid #c79136;padding:8px 14px;background:#fcf7ed;font-size:15px;margin:14px 0}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:11px 8px;border-bottom:1px solid #e4e9e7}th{color:#526b68;font-size:13px;font-weight:600}
+td:first-child,code{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}td:first-child{min-width:166px}
+.bad{background:#ffede7;color:#823115}td:last-child{font-weight:650}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:16px 0}
+.sample{background:#f2f6f4;border-radius:10px;padding:18px}.sample img{display:block;width:170px;height:170px;max-width:100%;object-fit:contain;margin:16px auto;image-rendering:pixelated;background:white}
+.sample code{display:block;color:#385854}li{margin-bottom:7px}summary{cursor:pointer;font-weight:600}footer{margin:18px 0 54px;font-size:14px;color:#435c58}
+@media(max-width:550px){section{padding:15px}header b{font-size:17px}td,th{padding:9px 5px}article{padding:22px 0 12px}.bar{padding:15px}}
+</style></head>
+<body><header><b>Provenance Lens</b><span>Offline lab &nbsp; / &nbsp; Package checks</span></header>
+<main><article><h1>Test the verifier offline</h1>
+<p>Check 12 known files against two sets of trusted signers. This page runs its own copy of the packaged engine. It does not read your files or change the extension.</p></article>
+<section><div class="row"><h2>01 &nbsp; Engine checks</h2><button id="run">Run 24 checks</button></div>
+<div class="bar row"><div><small>Expected results matched</small><div id="score" role="status">Ready to run</div></div><button id="save" disabled>Save results · JSON</button></div>
+<p><b>Bundled trust</b> uses the normal extension’s certificates. <b>Test trust</b> uses a separate test certificate in memory only. Each check compares the actual verdict and C2PA finding to the expected ones.</p>
+<div class="note">Our example signer is not on the bundled list. A correctly signed sample therefore reads <b>Tampered</b> under bundled trust and <b>Verified</b> under test trust. Here the first result reflects an untrusted signer, not a finding that the picture was edited.</div>
+<div class="scroll"><table><thead><tr><th>Sample</th><th>Bundled trust</th><th>Test trust</th><th>Checks</th></tr></thead><tbody id="matrix"></tbody></table></div>
+<p id="details" aria-live="polite">The table shows expected outcomes until you run the checks.</p>
+<details><summary>What the results mean</summary>
+<p>Verified confirms a cryptographically signed provenance chain, not human authorship. Inconclusive means no provenance data was found for these samples. It does not establish authenticity. A watermark declaration is not a pixel watermark detection. This build cannot test SynthID or Claude text marks.</p>
+</details></section>
+<section><h2>02 &nbsp; Same picture, different files</h2>
+<p>Compare a signed PNG with a copy missing its credentials. The images use temporary page-local addresses, like a shared preview. The files are synthetic examples, not Gemini exports.</p>
+<div id="pair" class="grid"></div>
+<p><b>Local files:</b> In the extension popup, open <b>Inspect or compare local files</b>. Choose both PNGs from the samples folder or the links above. Check the SHA-256 values against the ones shown here. You should see different bytes and different C2PA findings.</p>
+<p><b>Control:</b> Compare <code>plain.jpg</code> and <code>stripped.jpg</code>. Their names differ but the bytes are identical. Both should read Inconclusive. A missing credential by itself cannot tell you why it is missing.</p>
+</section>
+<section><h2>03 &nbsp; Brave extension exercise</h2><p id="mode"></p>
+<ol><li>Right-click the preview above and choose <b>Verify provenance with Provenance Lens</b>. Expect Inconclusive with a page-local retrieval time. Check the signed PNG next. Expect Tampered under bundled trust.</li>
+<li>Right-click the preview and verify it again. Close the popup, revoke the preview, reopen the toolbar popup and click <b>Verify again</b>. Expect a not-examined message with a local-file fallback, not a new verdict.</li>
+<li>Restore the preview, then right-click and verify it again. Expect Inconclusive. Next, enable page scanning, click a badge, retry, and stop scanning. The badges and scan-owned result should clear. Remove the test site's permission when finished.</li></ol>
+<div class="row"><div><button id="revoke" disabled>Revoke preview</button> <button id="restore" disabled>Restore preview</button></div><span id="state" role="status"></span></div>
+<p>These are manual checks. The score above does not include them.</p></section>
+<footer><details><summary>Build identity and limits</summary><div id="identity"></div></details></footer></main>
+<script type="module">
+/* ENGINE */
+const lab = /* PAYLOAD */;
+const el=id=>document.getElementById(id);
+const decode=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
+const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+const label=v=>v.charAt(0).toUpperCase()+v.slice(1);
+const statuses={verified:"proof",tampered:"tamper_evidence",inconclusive:"no_signal"};
+const expected=(c,mode)=>mode==="production" && c.expected==="verified" ? "tampered" : c.expected;
+const types={jpg:"image/jpeg",png:"image/png",svg:"image/svg+xml"};
+const modes=["production","test"];
+const matrix=el("matrix");
+for(const c of lab.cases){
+  c.bytes=decode(c.data);
+  c.type=types[c.name.split(".").pop()];
+  const row=matrix.insertRow();
+  for(const s of [c.name,...modes.map(m=>label(expected(c,m))),"Waiting"])row.insertCell().textContent=s;
+}
+let result;
+function download(bytes,type,name){
+  const url=URL.createObjectURL(new Blob([bytes],{type}));
+  const link=document.createElement("a");link.href=url;link.download=name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+el("save").onclick=()=>download(JSON.stringify(result,null,2),"application/json","lens-offline-results.json");
+el("run").onclick=async()=>{
+  el("run").disabled=el("save").disabled=true;
+  el("score").textContent="Checking engine and files…";
+  el("details").textContent="";
+  for(const row of matrix.rows){row.className="";row.cells[3].textContent="Waiting";}
+  try{
+    const binary=decode(lab.wasm);
+    if(await digest(binary)!==lab.sha)throw Error("Engine digest mismatch");
+    await __wbg_init({module_or_path:binary});
+    const rows=[];
+    for(const [i,c] of lab.cases.entries()){
+      if(await digest(c.bytes)!==c.sha)throw Error("Sample digest mismatch: "+c.name);
+      const tr=matrix.rows[i];
+      let success=true;
+      for(const [j,m] of modes.entries()){
+        const report=JSON.parse(verify_bytes(c.bytes,c.type,lab[m]));
+        const finding=layer=>report.findings.find(f=>f.layer===layer)?.status;
+        const want=expected(c,m),actual=report.verdict;
+        const issues=[];
+        if(want!==actual)issues.push("expected "+label(want));
+        if(finding("c2pa")!==statuses[want])issues.push("unexpected C2PA finding");
+        if(finding("watermark")!=="not_evaluated")issues.push("unexpected watermark check");
+        if(Boolean(report.credentials)!==(want==="verified"))issues.push("credential visibility");
+        if(Boolean(report.credentials?.declared_watermark)!==(want==="verified" && c.name==="manifest_declares_watermark.jpg"))issues.push("watermark declaration");
+        const ok=!issues.length;
+        tr.cells[j+1].textContent=[label(actual),...issues].join(" · ");
+        rows.push({file:c.name,sha256:c.sha,trust:m,expected:want,actual,c2pa:finding("c2pa"),watermark:finding("watermark"),ok});
+        success=success&&ok;
+      }
+      tr.className=success?"":"bad";tr.cells[3].textContent=success?"2 / 2":"Review";
+    }
+    const n=rows.filter(r=>r.ok).length;
+    result={scope:"Embedded package engine only; not an installed-extension result",when:new Date().toISOString(),
+      version:lab.version,wasm_sha256:lab.sha,source_commit:lab.source,source_dirty:lab.dirty,package_kind:lab.kind,
+      archive_sha256:lab.archive,anchors_sha256:lab.anchors,test_ca_sha256:lab.testCa,matching:n,total:rows.length,rows};
+    el("score").textContent=n+" / "+rows.length+" matched";
+    el("details").textContent=n===rows.length?"All expected outcomes matched. Manual browser tests are still separate.":
+      "Review highlighted rows. Check the system clock and fixture certificate dates if signed outcomes change.";
+    el("save").disabled=false;
+  }catch(e){el("score").textContent="Checks incomplete";el("details").textContent=e.message;}
+  finally{el("run").disabled=false;}
+};
+function sample(name,title,expect){
+  const c=lab.cases.find(s=>s.name===name);
+  const block=document.createElement("div");block.className="sample";
+  const h=document.createElement("h3");h.textContent=title;
+  const img=document.createElement("img");img.alt=title;img.src=URL.createObjectURL(new Blob([c.bytes],{type:c.type}));
+  const p=document.createElement("p");p.textContent="Bundled trust: "+expect;
+  const btn=document.createElement("button");btn.textContent="Save "+name;btn.onclick=()=>download(c.bytes,c.type,name);
+  const hash=document.createElement("code");hash.textContent=c.bytes.length+" bytes · SHA-256 "+c.sha;
+  block.append(h,img,btn,p,hash);el("pair").append(block);
+  return {img,c};
+}
+sample("valid_signed.png","A · Signed sample","Tampered");
+const preview=sample("stripped.png","B · Preview","Inconclusive");
+const local=location.origin==="http://127.0.0.1:8917";
+el("mode").textContent=local?"Local test page ready. Use the actual extension menu on the images in section 02.":
+  "To exercise right-click verification, run node serve.mjs from the extracted kit and visit http://127.0.0.1:8917/ in Brave. File pages cannot reproduce an HTTP-origin blob. No Internet connection is required.";
+el("revoke").disabled=!local;
+el("revoke").onclick=()=>{URL.revokeObjectURL(preview.img.src);el("state").textContent="Preview revoked";el("revoke").disabled=true;el("restore").disabled=false;};
+el("restore").onclick=()=>{preview.img.src=URL.createObjectURL(new Blob([preview.c.bytes],{type:preview.c.type}));el("state").textContent="New preview ready";el("revoke").disabled=false;el("restore").disabled=true;};
+for(const str of ["Engine version "+lab.version+" · base "+lab.source.slice(0,8)+(lab.dirty?" + local changes":""),
+  "Engine SHA-256: "+lab.sha,lab.kind+" archive SHA-256: "+lab.archive, "Bundled anchors SHA-256: "+lab.anchors,
+  "Fixed synthetic corpus. The test certificate never enters the extension. Certificate validity depends on the system clock. This is not a vendor or platform acceptance test."]){
+  const p=document.createElement("p");p.style.overflowWrap="anywhere";p.textContent=str;el("identity").append(p);
+}
+</script></body></html>

@@ -3,7 +3,7 @@
 # A stale anchor bundle turns fresh legitimate credentials into
 # "Tampered / unverifiable", so the official C2PA conformance list is
 # re-fetched monthly. The refresh NEVER lands directly: anchors.pem is
-# trust-model data, so the run opens a pull request and the maintainer
+# trust-model data, so the run attempts a draft and the maintainer
 # reviews the diff — same rule as a manual `sh scripts/update_trust_list.sh`.
 name: trust-list-refresh
 
@@ -15,13 +15,19 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  issues: write
+
+concurrency:
+  group: trust-list-refresh-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
       - name: Refresh anchors from the official conformance list
         run: sh scripts/update_trust_list.sh
       - name: Open a review PR if the list changed
@@ -31,31 +37,12 @@ jobs:
           # Ignore the always-changing "Fetched:" provenance line when
           # deciding whether anything real changed.
           if git diff -I '^# Fetched:' --quiet extension/trust/anchors.pem; then
-            echo "trust list unchanged"
+            echo "Trust list unchanged." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          branch="trust-list-refresh-$(date -u +%Y-%m-%d)"
-          git config user.name "trust-list-refresh workflow"
-          git config user.email "actions@github.com"
-          git checkout -b "$branch"
-          git add extension/trust/anchors.pem
-          git commit -m "Trust list refresh: official C2PA conformance list ($(date -u +%Y-%m-%d))"
-          git push origin "$branch"
-          gh pr create \
-            --title "Trust list refresh ($(date -u +%Y-%m-%d))" \
-            --body "Automated monthly refresh from the official C2PA conformance trust list. **This diff is trust-model data — review every certificate change before merging.** Source and sha256 are in the file's provenance header." \
-            --base main --head "$branch"
-      # A failed refresh means the list goes stale silently — the exact
-      # failure mode that turns fresh legitimate credentials into "Tampered".
-      # Surface it as an issue, not just a red run. (Known limit: GitHub
-      # disables schedule triggers after 60 days of repo inactivity, and a
-      # disabled workflow cannot alert — the verdict evidence therefore also
-      # carries the list's own Fetched date.)
-      - name: Alert on failure
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh issue create \
-            --title "trust-list-refresh failed ($(date -u +%Y-%m-%d))" \
-            --body "The monthly trust-list refresh run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} — a stale list mislabels fresh legitimate credentials as Tampered. Investigate and re-run (workflow_dispatch works)."
+          digest=$(sed -nE 's/^# Fetched: .* sha256: ([a-f0-9]{64})$/\1/p' extension/trust/anchors.pem)
+          test -n "$digest"
+          branch="trust-list-refresh-${GITHUB_SHA:0:12}-${digest:0:20}"
+          body="$RUNNER_TEMP/trust-review.md"
+          printf '%s\n' 'Official C2PA conformance list candidate. Review each certificate, update the approved digest after review, and record explicit trust sign-off before merge.' > "$body"
+          bash scripts/maintenance_review.sh "$branch" "$GITHUB_REF_NAME" 'Review official C2PA trust-list update' "$body" extension/trust/anchors.pem

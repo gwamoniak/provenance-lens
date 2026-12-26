@@ -36,18 +36,19 @@ fn wrapper_matches_native_pipeline_on_every_vector() {
 
         // Both sides get identical inputs, each with and without anchors.
         for anchors in [Some(ca_pem.clone()), None] {
-            // No MIME hint on either side: parity must hold for the sniffing
-            // path too (the corpus is JPEG + PNG since U3).
+            // Raster vectors stay hint-free; SVG receives the explicit MIME
+            // hint on both sides because arbitrary XML is not sniffed.
+            let media_type = media_type_for(file);
             let native = match &anchors {
                 Some(pem) => Pipeline::with_trust_anchors(pem.as_str()),
                 None => Pipeline::standard(),
             }
             .examine(&Asset {
                 bytes: &bytes,
-                media_type: None,
+                media_type,
             });
 
-            let json = verify_bytes(&bytes, None, anchors.clone());
+            let json = verify_bytes(&bytes, media_type.map(str::to_string), anchors.clone());
             let parsed: Value = serde_json::from_str(&json).expect("wrapper emits valid JSON");
 
             assert_eq!(
@@ -76,6 +77,49 @@ fn wrapper_matches_native_pipeline_on_every_vector() {
                     Some(summary.issuer.as_str()),
                     "credentials issuer parity for {file}"
                 );
+                assert_eq!(
+                    parsed["credentials"]["declared_watermark"].is_object(),
+                    summary.declared_watermark.is_some(),
+                    "declared watermark presence parity for {file}"
+                );
+                if let Some(watermark) = &summary.declared_watermark {
+                    let action_labels = parsed["credentials"]["declared_watermark"]
+                        ["action_labels"]
+                        .as_array()
+                        .expect("action labels array")
+                        .iter()
+                        .map(|value| value.as_str().expect("action label string"))
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        action_labels,
+                        watermark
+                            .action_labels
+                            .iter()
+                            .map(String::as_str)
+                            .collect::<Vec<_>>(),
+                        "declared watermark actions for {file}"
+                    );
+                    let algorithms = parsed["credentials"]["declared_watermark"]["algorithms"]
+                        .as_array()
+                        .expect("algorithms array")
+                        .iter()
+                        .map(|value| value.as_str().expect("algorithm string"))
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        algorithms,
+                        watermark
+                            .algorithms
+                            .iter()
+                            .map(String::as_str)
+                            .collect::<Vec<_>>(),
+                        "declared watermark algorithms for {file}"
+                    );
+                    assert_eq!(
+                        parsed["credentials"]["declared_watermark"]["note"].as_str(),
+                        Some(watermark.note),
+                        "declared watermark note for {file}"
+                    );
+                }
             }
 
             let json_findings = parsed["findings"].as_array().expect("findings array");
@@ -109,4 +153,8 @@ fn wrapper_matches_native_pipeline_on_every_vector() {
         checked >= 5,
         "expected the full corpus, checked only {checked}"
     );
+}
+
+fn media_type_for(file: &str) -> Option<&'static str> {
+    file.ends_with(".svg").then_some("image/svg+xml")
 }

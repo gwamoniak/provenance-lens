@@ -1,0 +1,53 @@
+PROVENANCE LENS  /  OFFLINE TEST CARD
+
+1. Extract the whole ZIP. Open START.html in Brave, Chrome or Firefox.
+   Internet, Node.js, Rust and the extension are NOT needed for this step.
+   Click Run 24 checks. Save results locally if useful.
+   The test uses the embedded package engine, not your installed extension.
+   Expected totals for the included synthetic samples:
+     Bundled trust    0 Verified, 4 Inconclusive, 8 Tampered
+     Test trust       4 Verified, 4 Inconclusive, 4 Tampered
+   These are expected verdicts, not an AI detection accuracy measurement.
+   If a result changes, check the system date and fixture expiry first.
+   Do not import a test certificate into a browser or OS trust store.
+
+2. With the normal extension installed, select Inspect or compare local files.
+   Use files from samples, not screenshots or images re-saved by a viewer.
+   a. valid_signed.png + stripped.png: compare SHA-256 values with section 02.
+      Different bytes. The sample signer is intentionally untrusted by the
+      normal extension, so the first is Tampered and the second Inconclusive.
+   b. plain.jpg + stripped.jpg: identical SHA-256, both Inconclusive.
+   c. Clear files and results. Neither result should reappear.
+   d. Optional: check your own downloaded Gemini original and a saved preview
+      together. Record the two hashes and C2PA findings privately. No verdict
+      is required for a real vendor file. Different bytes do not prove editing.
+
+3. Optional: test a page-local blob using your installed extension.
+   You need Node.js already installed. No package install is required.
+   In Terminal or PowerShell, change to this extracted folder and run:
+
+       node serve.mjs
+
+   Open http://127.0.0.1:8917/ in Brave and follow section 03.
+   Use the local address, not the file tab. The server serves only START.html.
+   Use an isolated browser profile. Stop scanning, remove any permission for
+   the local test site, then press Ctrl+C in the terminal when finished.
+   This simulates the transport used by a preview, not Gemini itself.
+
+4. Record results for each computer, especially Windows and macOS:
+
+   OS / browser version:
+   Engine score / 24:
+   Installed extension version / first 12 characters of receipt WASM SHA-256:
+   PNG pair / JPG pair / clear:
+   Right-click / revoke / restore / stop scanning:
+   Unexpected result and reproduction step:
+
+   Mark steps not attempted as NOT RUN. See Build identity for the WASM
+   SHA-256. A different receipt hash means a different installed engine.
+   The normal browser build checks C2PA. It does not independently detect
+   SynthID, Claude text marks or pixel watermarks. Inconclusive is not proof
+   of authenticity. This kit is not a trusted attestation or release package.
+
+Developer notes: See TEST-DESIGN.md. The kit contains only synthetic project
+fixtures and public trust information. It contains no personal images.

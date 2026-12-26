@@ -1,17 +1,20 @@
-# CI baseline (U4). The push/PR job is the hard gate and runs the exact
-# loop every implementer runs locally, plus the wasm32 type-check that
-# protects the extension surface. The scheduled job is ADVISORY for now:
-# cargo-audit because failing on advisories is a maintainer decision, and
-# the fuzz smoke because it re-finds the known upstream c2pa JUMBF panic
-# (unchecked subtraction, boxes.rs:2148, still in 0.90.0 — see the wedge
-# ExecPlan's Surprises) — flip it to enforcing once the upstream fix ships
-# in a version bump. No third-party actions beyond actions/checkout; the
-# runner's rustup honors rust-toolchain.toml on the first cargo call.
+# Native, reduced-feature, and real-WASM checks run on each push/PR.
+# Cargo-audit remains advisory; scheduled fuzzing is enforcing.
 name: ci
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      bzh_model_url:
+        description: "Optional HTTPS URL of an exported IMATAG bzh ONNX model"
+        required: false
+        type: string
+      bzh_model_sha256:
+        description: "SHA-256 of that ONNX model (required when URL is set)"
+        required: false
+        type: string
   schedule:
     - cron: "43 5 * * 1" # weekly, Monday 05:43 UTC (audit + fuzz smoke)
 
@@ -21,28 +24,177 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
+      - name: Source and dependency identity
+        run: |
+          git rev-parse HEAD
+          sha256sum Cargo.lock
+          rustc --version
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Clippy (deny warnings)
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
+      - name: Core without default features
+        run: cargo test -p provenance-core --no-default-features --locked
+      - name: Offline lab — native verdicts and exit codes
+        run: |
+          cargo build --locked --offline -p provenance-cli
+          node scripts/offline-lab/cli-check.mjs target/debug/lens
+      - name: Independent local registry verifier
+        run: |
+          cargo build -p provenance-log --bin plog --locked
+          node scripts/registry_test.mjs
+      - name: Extension JavaScript helpers
+        run: |
+          test ! -e extension/pkg
+          node scripts/scan_support_test.mjs
+          node scripts/background_test.mjs
+          node scripts/page_blob_test.mjs
+          node scripts/inspect_test.mjs
+          node scripts/calibration_audit_test.mjs
+          node scripts/package_checks_test.mjs
+          bash scripts/maintenance_review_test.sh
+          bash scripts/check_sdk_update_test.sh
+          bash scripts/trust_refresh_test.sh
       - name: wasm32 type-check (extension engine surface)
-        run: cargo check -p provenance-wasm --target wasm32-unknown-unknown
+        run: cargo check -p provenance-wasm --target wasm32-unknown-unknown --locked
+      - name: Install wasm-pack 0.15.0
+        run: cargo install wasm-pack --version 0.15.0 --locked
+      - name: Build and exercise standalone WASM
+        run: |
+          wasm-pack build crates/provenance-wasm --target web --out-dir ../../target/ci-wasm --locked
+          wasm-pack --version
+          node scripts/wasm_smoke.mjs target/ci-wasm
+      - name: Chromium and Firefox image lifecycle
+        run: |
+          npm install --prefix target/browser-tests --no-save playwright@1.62.1
+          node target/browser-tests/node_modules/playwright/cli.js install --with-deps chromium firefox
+          NODE_PATH="$PWD/target/browser-tests/node_modules" node scripts/scan_browser_test.mjs target/ci-wasm
+          NODE_PATH="$PWD/target/browser-tests/node_modules" node scripts/inspect_browser_test.mjs target/ci-wasm
+          NODE_PATH="$PWD/target/browser-tests/node_modules" node scripts/extension_worker_test.mjs target/ci-wasm
+      # push includes tags. Run before making either candidate available.
+      - name: Offline lab — packaged extension and npm in Chromium and Firefox
+        run: |
+          export NODE_PATH="$PWD/target/browser-tests/node_modules"
+          node scripts/package.mjs extension
+          node scripts/package.mjs npm
+          cp -R dist/candidate-extension-*/offline-lab target/portable-lab
+      - name: Portable offline lab (extension engine)
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-lab-${{ github.sha }}
+          path: target/portable-lab/
+          if-no-files-found: error
+      - name: Retain package evidence and browser results
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-lab-evidence-${{ github.sha }}
+          path: dist/candidate-*/*.json
+          if-no-files-found: error
+      - name: Tested release candidates (tag pushes only, no publication)
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-candidates-${{ github.sha }}
+          path: |
+            dist/candidate-extension-*/*.zip
+            dist/candidate-npm-*/*.tgz
+          if-no-files-found: error
 
-  audit-and-fuzz:
-    if: github.event_name == 'schedule'
+  model-test:
+    if: github.event_name == 'workflow_dispatch' && inputs.bzh_model_url != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: cargo audit (advisory only — enforcing is a maintainer decision)
+      - name: Require a model digest and HTTPS source
+        env:
+          MODEL_URL: ${{ inputs.bzh_model_url }}
+          MODEL_SHA256: ${{ inputs.bzh_model_sha256 }}
+        run: |
+          test "$MODEL_SHA256" = '4f7d80027d5d7ecf5c176fabc3d86c8ccd791cc5c830d23a96114425cd1f3e57'
+          case "$MODEL_URL" in https://*) ;; *) exit 1 ;; esac
+      - name: Download and verify the supplied model
+        env:
+          MODEL_URL: ${{ inputs.bzh_model_url }}
+          MODEL_SHA256: ${{ inputs.bzh_model_sha256 }}
+        run: |
+          curl --fail --location --max-time 300 --max-filesize 67108864 --proto '=https' --proto-redir '=https' --tlsv1.2 "$MODEL_URL" --output "$RUNNER_TEMP/bzh.onnx"
+          echo "$MODEL_SHA256  $RUNNER_TEMP/bzh.onnx" | sha256sum -c -
+      - name: Run model known-answer test (no skip)
+        env:
+          PROVENANCE_LENS_BZH_ONNX: ${{ runner.temp }}/bzh.onnx
+        run: cargo test -p provenance-core --features stable-signature --test stable_signature --locked -- --ignored
+
+  maintenance-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/p2-validation'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
+      - name: Check official list in this disposable checkout only
+        run: |
+          sh scripts/update_trust_list.sh
+          head -n 3 extension/trust/anchors.pem >> "$GITHUB_STEP_SUMMARY"
+      - name: Check upstream SDK without preparing a draft
+        if: ${{ !cancelled() }}
+        run: bash scripts/check_sdk_update.sh
+
+  audit-and-fuzz:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/codex/p2-validation')
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: cargo audit (advisory only)
+        id: audit
         continue-on-error: true
         run: |
-          cargo install cargo-audit --locked
-          cargo audit
-      - name: Fuzz smoke, 5 minutes (advisory until the upstream c2pa panic fix ships)
-        continue-on-error: true
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit --file Cargo.lock
+      - name: Report audit result
+        if: ${{ !cancelled() }}
+        env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
         run: |
+          echo "Dependency audit (advisory): $AUDIT_OUTCOME. See the audit step for details." >> "$GITHUB_STEP_SUMMARY"
+          sha256sum Cargo.lock >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare fuzz tools
+        id: fuzz-tools
+        run: |
+          test -n "$(find fuzz/corpus_seed -maxdepth 1 -type f -print -quit)"
           rustup toolchain install nightly --profile minimal
-          cargo install cargo-fuzz --locked
-          cargo +nightly fuzz run manifest_parsing fuzz/corpus fuzz/corpus_seed -- -max_total_time=300
+          cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: Manifest parser fuzz (300 seconds)
+        run: bash scripts/fuzz_smoke.sh manifest_parsing
+      - name: Registry parser fuzz (60 seconds)
+        if: ${{ !cancelled() && steps.fuzz-tools.outcome == 'success' }}
+        run: bash scripts/fuzz_smoke.sh registry_parsing
+      - name: Audit the independently resolved fuzz lock
+        if: ${{ !cancelled() && hashFiles('fuzz/Cargo.lock') != '' }}
+        continue-on-error: true
+        run: |
+          status=0
+          cargo audit --file fuzz/Cargo.lock || status=$?
+          echo "Fuzz dependency audit (advisory): exit $status. See the audit step for details." >> "$GITHUB_STEP_SUMMARY"
+          sha256sum fuzz/Cargo.lock >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Retain fuzz logs and failure artifacts
+        if: ${{ !cancelled() && steps.fuzz-tools.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-results
+          path: |
+            fuzz/artifacts/
+            fuzz/Cargo.lock
