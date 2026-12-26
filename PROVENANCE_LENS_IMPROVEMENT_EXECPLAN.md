@@ -21,7 +21,7 @@ This plan follows [the N0–N6 plan](PROVENANCE_LENS_NEXT_EXECPLAN.md). Keep [th
 - [x] 2026-12-20 — P2 maintenance implementation prepared locally. Audit and parser checks report separately. Review drafts get a recoverable handoff. Bundle validation rejects malformed and duplicate DER before replacement. Patched JSON, URL and rustix in the tracked lock.
 - [ ] P2 external acceptance — validate maintenance workflows on the candidate ref; review the independent SDK and certificate branches before any merge.
 - [x] 2026-12-26 — P2 implementation: repaired maintenance, exercised both parser targets locally and prepared independent trust and SDK reviews. The validation branch adds read-only live checks and exercises the scheduled audit/fuzz job on push.
-- [ ] P3 — Compare a checked preview with a local original and explain the evidence difference.
+- [x] 2026-12-26 — P3 implemented and tested locally on `codex/p3-preview-comparison`. Compare a completed page check with a local download, inspect the evidence and optionally save a redacted summary. Manual assistive-technology and live site checks remain.
 - [x] 2026-12-26 — Offline lab source, native checks and automatic browser gates for both packaged engines added locally. See [reproduction and release procedure](scripts/offline-lab/TEST-DESIGN.md). GitHub execution pending.
 - [ ] P4 — Test the packaged extension through actual browser actions, including Mac installation.
 - [ ] P5 — Make detector measurements traceable and keep registry/vendor work evidence-gated.
@@ -41,6 +41,8 @@ The browser worker in `extension/background.js` receives menu clicks and message
 
 
 ## Surprises & Discoveries
+
+P3 regression tests initially reproduced two gaps: a text file named `svg` received an SVG hint and the selected page result lacked the byte count needed to compare files. A real dotted suffix or explicit SVG type now supplies the hint. Only explicit selections and detail requests collect comparison metadata.
 
 The default branch's CI lacks manual dispatch. The existing maintenance workflows may open draft PRs. Rehearse upstream discovery without invoking the writing steps. Preserve prior parser logs in separate run directories.
 
@@ -279,6 +281,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 ## Decision Log
 
+- 2026-12-26, P3. Reuse the local inspector and reference the current session result by opaque ID only. Recheck it after reading B and discard both panels on replacement. Never refetch A or persist a history. Compare the effective media hint separately from its source. Preserve the unsigned v1 receipt; a distinct opt-in comparison export includes only fixed categories and equality flags. No new permission, dependency, SDK, trust or verdict change.
+
 - 2026-12-26, P2 acceptance. Only a push to `codex/p2-validation` opts into the extra read-only preview and audit/fuzz jobs. No push of the independent SDK or trust reviews, merge, or approval is implied.
 
 - 2026-12-26, offline lab. Generate a portable lab beside each tested archive from its extracted binding and WASM. Use existing Playwright, synthetic vectors and reviewed extension trust; never add the test CA to a shipped package. Run on all regular CI events including tag pushes. No release publishing or change to trust policy.
@@ -293,10 +297,12 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 ## Outcomes & Retrospective
 
+P3: Installed development ZIP tests in Brave and Chromium matched HTTP, page-local blob and local JPEG reports and digests, with no image refetch. Chromium and Firefox inspector tests exercised isolated test trust versus production, stale selections, delayed reads, keyboard export, 200% CSS zoom and offline operation. All 12 WASM vectors passed. The extension offline lab passed 24/24 in each of Chromium and Firefox, including downloads and loopback preview. Installed tests seed the menu selection; they do not establish native menu behavior, live Gemini behavior or screen-reader usability. See the [manual](docs/MANUAL.md) for the comparison flow.
+
 Offline lab: development extension and npm archives were built in Fedora. Their labs ran separately on Windows: 24/24 each in Chromium and Firefox, including report and sample download checks and a separate loopback preview exercise. Fedora CLI: 27/27. Workflow passed actionlint. This is not a clean tagged Ubuntu run or installed-browser acceptance.
 
 
-The clean-source inspector and selection regressions pass locally and in CI. Stopping a scan clears its retried result and leaves an independent selection intact. [P2 maintenance evidence](docs/reviews/P2_IMPLEMENTATION.md) is available with independent local review candidates. Both 0.92.8 and 0.92.10 SDK trials now fit the unchanged package budgets with size-first compilation. The sequence 9 trust list and SDK are not approved. P3 is not part of this change.
+The clean-source inspector and selection regressions pass locally and in CI. Stopping a scan clears its retried result and leaves an independent selection intact. [P2 maintenance evidence](docs/reviews/P2_IMPLEMENTATION.md) is available with independent local review candidates. Both 0.92.8 and 0.92.10 SDK trials now fit the unchanged package budgets with size-first compilation. The sequence 9 trust list and SDK are not approved.
 
 Revision 2026-12-20, implementation. Added local P0/P1 results and separate P2 investigation. The original findings and test snapshot above explain the regressions.
 

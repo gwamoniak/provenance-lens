@@ -23,7 +23,7 @@ Right-click any image and choose "Verify provenance with Provenance Lens". You g
 
 What it does: validates C2PA Content Credentials (the open provenance standard) directly on your device, against the official C2PA conformance trust list. Supported image containers include JPEG, PNG, WebP, GIF, AVIF, and correctly identified SVG. Signed files from Claude or any other producer use the same generic verification path. What it does not do: guess from pixels, score "AI likelihood", detect Claude's separate text watermark, or call anything authentic. Most genuine images on the web carry no provenance data — for them the honest answer is Inconclusive, and that is what you will see.
 
-Verification runs locally in WebAssembly. Your images never leave your device. The only network request the extension ever makes is fetching the image you explicitly asked it to verify. No analytics, no accounts, no remote code.
+Verification runs locally in WebAssembly. The extension fetches images you select or opt into scanning. Compare a checked page image with a download without another image request. No uploads, analytics, accounts or remote code.
 
 Open source (MIT OR Apache-2.0).
 
@@ -31,14 +31,14 @@ Open source (MIT OR Apache-2.0).
 
 - `contextMenus` — the right-click "Verify provenance" item on images.
 - `activeTab` — lets the extension fetch the image you right-clicked from the page you are on, without any standing host permissions.
-- `storage` (session) — holds the last verification result and a session-only verdict cache so the popup and page badges can display them; cleared when the browser closes.
-- `scripting` — registers the page-scan content script, ONLY for sites the user has explicitly granted; nothing is registered otherwise.
-- `optional_host_permissions` (`*://*/*`) — never granted at install. Each site is granted individually, at runtime, through the browser's own consent prompt when the user clicks "Scan images on this site"; revocable the same way. Granted-site state lives in the browser's permission store, not in extension storage.
+- `storage` — session storage holds the last selected result, its source address for retry, retrieval time, digest and verifier settings. It does not retain image bytes. Local storage remembers explicit site scanning choices.
+- `scripting` — reads selected page-local blob images in an isolated context and registers the page-scan content script only for sites with explicit scan consent.
+- `optional_host_permissions` (`*://*/*`) — never granted at install. The browser manages per-site grants requested when enabling a scan or allowing access to an image host. A host grant alone does not enable scanning.
 - No install-time host permissions. No remote code. WASM is bundled in the package (`wasm-unsafe-eval` CSP is required to instantiate it).
 
 ## Privacy policy (single purpose)
 
-Provenance Lens verifies image provenance locally. It does not collect, transmit, store (beyond the current browser session), or sell any user data. Image bytes are fetched only on explicit user action and are processed entirely on-device. No telemetry of any kind.
+Provenance Lens verifies image provenance locally. Requests go to image hosts for selected files and opted-in scans. The comparison page uses a random session reference and no further image requests. Local files stay on the device. You can save an unsigned receipt containing the local basename and credential text or a separate redacted comparison. Saved files and site scanning choices persist across sessions. No telemetry or data sales.
 
 ## Firefox Add-ons (AMO) — store-specific fields (U5)
 
@@ -46,7 +46,7 @@ Provenance Lens verifies image provenance locally. It does not collect, transmit
 - Minimum Firefox version: 128.0 (pinned as `strict_min_version`; 128 is where `optional_host_permissions` — required by the per-site scan opt-in — lands, and it also covers the older event-page and `action.openPopup` floors).
 - Summary (250 chars max): the shared Summary above fits unchanged.
 - Categories: Privacy & Security. License: MIT OR Apache-2.0. Source code: the public repository URL (AMO reviewers may ask how to build the WASM engine — point at `extension/README.md` and `.claude/skills/wasm-packaging/SKILL.md`; the engine builds reproducibly from source with wasm-pack).
-- Reviewer notes (paste into "Notes for Reviewers"): all verification is local WASM; the only network request fetches the image the user explicitly right-clicked; no remote code, no analytics; `wasm-unsafe-eval` CSP exists solely to instantiate the bundled engine.
+- Reviewer notes (paste into "Notes for Reviewers"): all verification is local WASM; image requests are for selected files and opted-in scans. Comparing a download makes no new image request. No remote code, no analytics; `wasm-unsafe-eval` CSP exists solely to instantiate the bundled engine.
 
 ## Pre-submission checklist (lens-release runs this; maintainer presses publish)
 

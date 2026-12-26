@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import * as lib from "../extension/lib/scan_support.js";
+import { sha256 } from "../extension/lib/digest.js";
 import { fetchPageBlob, isPageBlob, BLOB_FALLBACK } from "../extension/lib/page_blob.js";
 
 const event = () => ({ listeners: [], addListener(fn) { this.listeners.push(fn); },
@@ -46,11 +47,12 @@ const api = {
     }, onRemoved: event(), onUpdated: event() },
   action: { async setBadgeText({ text }) { badgeText = text; }, async setBadgeBackgroundColor() {}, async openPopup() { popups++; } },
 };
-let bytes = 1, fetches = 0, hold = false, aborted = 0, failFetch = false;
+let bytes = 1, fetches = 0, hold = false, aborted = 0, failFetch = false, hashes = 0;
 const source = readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
 // Only this isolated policy test substitutes dependencies. The installed-worker
 // regression exercises the unmodified module graph and real browser APIs.
 const imports = ['import * as scanSupport from "./lib/scan_support.js";',
+  'import { sha256 } from "./lib/digest.js";',
   'import { loadVerifier } from "./lib/engine.js";',
   'import { fetchPageBlob, isPageBlob, BLOB_FALLBACK } from "./lib/page_blob.js";'];
 for (const line of imports) assert.ok(source.includes(line));
@@ -61,6 +63,7 @@ function loadWorker() {
   }
   vm.runInNewContext(imports.reduce((code, line) => code.replace(line, ""), source), {
     chrome: api, URL, AbortController, console, crypto, fetchPageBlob, isPageBlob, BLOB_FALLBACK,
+    sha256(input) { hashes++; return sha256(input); },
     scanSupport: { ...lib, fetchBytes: (url, options) => lib.fetchBytes(url, { ...options,
       fetchImpl: async (_url, { signal }) => {
         fetches++;
@@ -71,7 +74,8 @@ function loadWorker() {
         await new Promise((resolve) => setTimeout(resolve, 5));
         return new Response(new Uint8Array([bytes]));
       } }) },
-    loadVerifier: async () => ({ verify: (input) => ({
+    loadVerifier: async () => ({ identity: { wasm_sha256: "engine" }, anchors: { sha256: "anchors" },
+      checks: { c2pa: "enabled" }, verify: (input) => ({
       verdict: input[0] === 1 ? "verified" : "inconclusive", phrase: "computed test phrase", findings: [],
     }) }),
     fetch: async () => new Response("-----BEGIN CERTIFICATE-----"),
@@ -112,10 +116,18 @@ assert.equal(denied.entry.needsHostAccess, true);
 assert.equal(denied.pill.kind, "not-examined");
 assert.equal((await verify("data:image/png;base64,AA")).pill.kind, "not-examined");
 
+assert.equal(hashes, 0, "passive thumbnails do not need a digest");
 const shown = await send({ type: "pl-show", url: "https://cdn.example/image", generation: 2, token: "token-1" });
 assert.equal(shown.pill.text, "INC");
 assert.equal(session.data.lastResult.evidenceScope, "fetched-file");
 assert.ok(session.data.lastResult.retrievedAt);
+assert.equal(session.data.lastResult.asset?.byte_length, 1, "selected observation needs exact byte count");
+assert.equal(session.data.lastResult.asset.sha256, "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d");
+assert.equal(shown.entry.asset, undefined, "content scripts never receive the asset digest");
+assert.equal(hashes, 1);
+assert.deepEqual(session.data.lastResult.asset.mime_hint, { value: null, source: "none" });
+assert.equal(session.data.lastResult.engine.wasm_sha256, "engine");
+assert.equal(session.data.lastResult.trust_anchors.sha256, "anchors");
 hold = true;
 const before = fetches;
 const pending = [verify("https://cdn.example/slow-a"), verify("https://cdn.example/slow-b"), verify("https://cdn.example/queued")];
@@ -173,6 +185,9 @@ assert.equal((await verify(blobUrl, 2, "blob-scan")).stopped, true);
 const menu = { menuItemId: "provenance-lens-verify", srcUrl: blobUrl, pageUrl: tab.url, frameId: 0 };
 await api.contextMenus.onClicked.fire(menu, tab);
 assert.equal(session.data.lastResult.report.verdict, "verified", "explicit selection remains independent of automatic scanning");
+assert.deepEqual(session.data.lastResult.asset.mime_hint, { value: "image/png", source: "blob-type" });
+assert.equal(session.data.lastResult.asset.sha256, await sha256(new Uint8Array([1])));
+assert.equal(session.data.lastResult.bytes, undefined);
 assert.equal((await send({ type: "pl-reverify", observationId: session.data.lastResult.observationId }, popup)).report.verdict, "verified");
 await api.contextMenus.onClicked.fire({ ...menu, frameId: 2 }, tab);
 assert.equal(session.data.lastResult.notFetched, true, "unsupported frames offer a fallback, not a verdict");

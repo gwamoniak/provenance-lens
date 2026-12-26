@@ -1,4 +1,21 @@
-// Shared presentation of signed claims. All callers render values as text.
+// Shared presentation. All callers render values as text.
+export function findingLines(report) {
+  return report.findings.map(f => {
+    const unavailable = f.layer === "c2pa" && f.status === "not_evaluated";
+    const status = unavailable ? "check unavailable (not evaluated)" : f.status.replaceAll("_", " ");
+    return [f.layer, status + (f.detail ? " — " + f.detail : "")];
+  });
+}
+
+export function canCompare(entry) {
+  return Array.isArray(entry?.report?.findings) && typeof entry.observationId === "string"
+    && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(entry.observationId)
+    && ["page-local-blob", "fetched-file"].includes(entry.evidenceScope) && !!entry.retrievedAt
+    && !!entry.asset?.mime_hint && Number.isSafeInteger(entry.asset.byte_length) && entry.asset.byte_length >= 0
+    && [entry.asset.sha256, entry.engine?.wasm_sha256, entry.trust_anchors?.sha256]
+      .every(hash => /^[0-9a-f]{64}$/.test(hash));
+}
+
 export function credentialLines(report) {
   const c = report.verdict === "verified" ? report.credentials : null;
   if (!c) return [];
