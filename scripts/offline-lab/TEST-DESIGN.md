@@ -23,7 +23,9 @@ Each package runs the browser tests on its extracted engine before producing a c
 
 ## Before release
 
-Wait for **ci / test** on the exact tag push. Branch pushes, PRs and manual runs exercise the same checks. A failed CLI check, missing browser, mismatched digest, unexpected result or failed preview test blocks the candidate upload. Download **offline-lab-<commit>** for the portable extension lab and **offline-lab-evidence-<commit>** for per-package hashes and both browsers' results. Only tag pushes also provide **tested-candidates-<commit>**. Compare each archive's SHA-256 with its artifact-evidence.json before use. Do not substitute a later rebuild.
+For review before tagging, run **ci → Run workflow** on the exact review ref and select **review_bundle**. Leave model fields blank. After the **test** job passes, download **review-<commit>-<run-id>-<attempt>**. The download contains the two tested archives under `extension/` and `npm/`, matching per-package and browser reports, `candidate-evidence.json`, and the portable lab under `extension/offline-lab/`. No tag or publication is required. The parallel audit job is a separate check; a downloadable bundle is not advisory clearance.
+
+Wait for **ci / test** on the exact tag push for a release candidate. Branch pushes, PRs and manual runs exercise the same package tests. Failed tests or a mismatched pair block the archive upload. Standard runs retain **offline-lab-<commit>** and **offline-lab-evidence-<commit>**; these two downloads alone do not include installable packages. Tag pushes also provide **tested-candidates-<commit>**. The old P4 development download is for historical builds only. Compare the inner archive hashes with the paired evidence and each package's `artifact-evidence.json` using `shasum -a 256 <archive>` on Mac or `Get-FileHash <archive>` in PowerShell. Do not use the outer artifact hash or substitute a later rebuild.
 
 CI does not publish or prevent out-of-band manual uploads. A passing run is not release approval. Native permission dialogs, installed-browser acceptance, macOS testing and any required trust review are separate.
 

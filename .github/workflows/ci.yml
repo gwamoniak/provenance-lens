@@ -7,6 +7,11 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      review_bundle:
+        description: "Keep both tested archives for review (no release or publication)"
+        required: false
+        type: boolean
+        default: false
       bzh_model_url:
         description: "Optional HTTPS URL of an exported IMATAG bzh ONNX model"
         required: false
@@ -22,6 +27,8 @@ jobs:
   test:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -84,12 +91,22 @@ jobs:
           NODE_PATH="$PWD/target/browser-tests/node_modules" node scripts/extension_worker_test.mjs target/ci-wasm
       # push includes tags. Run before making either candidate available.
       - name: Extracted extension, npm consumer and offline lab in Chromium and Firefox
+        id: packages
         run: |
+          set -euo pipefail
+          shopt -s nullglob
           export NODE_PATH="$PWD/target/browser-tests/node_modules"
           node scripts/package.mjs extension
           node scripts/package.mjs npm
-          node scripts/candidate_evidence.mjs dist/candidate-extension-* dist/candidate-npm-* > dist/candidate-evidence.json
-          cp -R dist/candidate-extension-*/offline-lab target/portable-lab
+          extension=(dist/candidate-extension-*/)
+          npm_package=(dist/candidate-npm-*/)
+          if [[ ${#extension[@]} != 1 || ${#npm_package[@]} != 1 ]]; then
+            echo "Expected exactly one fresh package directory of each kind" >&2
+            exit 1
+          fi
+          node scripts/candidate_evidence.mjs "${extension[0]}" "${npm_package[0]}" > dist/candidate-evidence.json
+          cp -R "${extension[0]}offline-lab" target/portable-lab
+          printf 'extension=%s\nnpm=%s\n' "${extension[0]}" "${npm_package[0]}" >> "$GITHUB_OUTPUT"
       - name: Portable offline lab (extension engine)
         uses: actions/upload-artifact@v4
         with:
@@ -103,6 +120,34 @@ jobs:
           path: |
             dist/candidate-*/*.json
             dist/candidate-evidence.json
+          if-no-files-found: error
+      - name: Stage the exact tested pair for manual review
+        if: github.event_name == 'workflow_dispatch' && inputs.review_bundle
+        env:
+          EXTENSION_OUTPUT: ${{ steps.packages.outputs.extension }}
+          NPM_OUTPUT: ${{ steps.packages.outputs.npm }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zip=("$EXTENSION_OUTPUT"*.zip)
+          tgz=("$NPM_OUTPUT"*.tgz)
+          if [[ ${#zip[@]} != 1 || ${#tgz[@]} != 1 ]]; then
+            echo "Review requires exactly one ZIP and one TGZ" >&2
+            exit 1
+          fi
+          mkdir -p target/review-bundle/{extension,npm}
+          cp dist/candidate-evidence.json target/review-bundle/
+          cp "${zip[0]}" "${EXTENSION_OUTPUT}"{artifact-evidence,chromium-results,firefox-results}.json target/review-bundle/extension/
+          cp "${tgz[0]}" "${NPM_OUTPUT}"{artifact-evidence,chromium-results,firefox-results}.json target/review-bundle/npm/
+          cp -R "${EXTENSION_OUTPUT}offline-lab" target/review-bundle/extension/
+          cmp "${zip[0]}" "target/review-bundle/extension/${zip[0]##*/}"
+          cmp "${tgz[0]}" "target/review-bundle/npm/${tgz[0]##*/}"
+      - name: Upload manual review bundle (not a release)
+        if: github.event_name == 'workflow_dispatch' && inputs.review_bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: target/review-bundle/
           if-no-files-found: error
       - name: Development handoff (P4 branch push only, not a release)
         if: github.event_name == 'push' && github.ref == 'refs/heads/codex/p4-installed-package'

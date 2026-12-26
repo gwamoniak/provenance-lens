@@ -6,6 +6,9 @@ crates/provenance-core/tests/vectors/claude/raw/* -text
 crates/provenance-core/tests/vectors/*.svg -text
 fuzz/corpus_seed/*.svg -text
 
+# Offline reports compare the fixture CA byte digest across checkouts.
+crates/provenance-core/tests/vectors/test_ca.pem text eol=lf
+
 # The reviewed dependency snapshot must have the same byte hash on every OS.
 Cargo.lock -text
 

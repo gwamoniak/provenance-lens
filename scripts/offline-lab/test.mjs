@@ -6,13 +6,12 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { once } from "node:events";
 import { sha256 } from "../package_checks.mjs";
+import { expectedRows, vectorDirectory as vectors } from "./expected_rows.mjs";
 
 const { chromium, firefox } = createRequire(import.meta.url)("playwright");
 const out = resolve(process.argv[2]);
 const dir = join(out, "offline-lab");
 const meta = JSON.parse(read(join(out, "artifact-evidence.json")));
-const vectors = "crates/provenance-core/tests/vectors";
-const rows = read(join(vectors, "manifest.tsv"), "utf8").trim().split(/\r?\n/).slice(1);
 assert.deepEqual(read(join(dir, "samples", "manifest.tsv")), read(join(vectors, "manifest.tsv")));
 assert.deepEqual(read(join(dir, "P4_TESTING.md")), read("docs/P4_TESTING.md"));
 const { fixtureServer } = await import(pathToFileURL(join(dir, "serve_testpage.mjs")));
@@ -24,18 +23,10 @@ try {
   assert.equal((await fetch(base + "/test_ca.pem")).status, 404);
   assert.match(await (await fetch(base + "/load")).text(), /60 delayed checks/);
 } finally { fixture.closeAllConnections(); fixture.close(); }
-const expected = rows.flatMap(row => {
-  const [file, verdict] = row.split("\t");
-  const bytes = read(join(vectors, file));
-  assert.deepEqual(read(join(dir, "samples", file)), bytes, file);
-  return ["production", "test"].map(trust => {
-    const actual = trust === "production" && verdict === "verified" ? "tampered" : verdict;
-    return { file, sha256: sha256(bytes), trust, expected: actual, actual,
-      c2pa: { verified: "proof", tampered: "tamper_evidence", inconclusive: "no_signal" }[actual],
-      watermark: "not_evaluated", ok: true };
-  });
-});
-assert.equal(expected.length, 24);
+const expected = expectedRows(vectors);
+for (const { file } of expected.filter(row => row.trust === "production")) {
+  assert.deepEqual(read(join(dir, "samples", file)), read(join(vectors, file)), file);
+}
 const origin = "http://127.0.0.1:8917/";
 const { server } = await import(pathToFileURL(join(dir, "serve.mjs")));
 try {

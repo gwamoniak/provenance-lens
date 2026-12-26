@@ -1,9 +1,21 @@
 import assert from "node:assert/strict";
+import {readFileSync as read} from "node:fs";
 import {join} from "node:path";
 import {pairEvidence} from "./candidate_evidence.mjs";
 import {inventory,reviewedAnchors,sha256} from "./package_checks.mjs";
 
 const source="a".repeat(40), lock="b".repeat(64), anchor="c".repeat(64), engineHash="d".repeat(64);
+const vectors="crates/provenance-core/tests/vectors";
+const testCa=sha256(read(join(vectors,"test_ca.pem")));
+const rows=read(join(vectors,"manifest.tsv"),"utf8").trim().split(/\r?\n/).slice(1).flatMap(line=>{
+  const [file,verdict]=line.split("\t");
+  return ["production","test"].map(trust=>{
+    const actual=trust==="production" && verdict==="verified" ? "tampered" : verdict;
+    return {file,trust,sha256:sha256(read(join(vectors,file))),expected:actual,actual,ok:true,
+      c2pa:{verified:"proof",tampered:"tamper_evidence",inconclusive:"no_signal"}[actual],
+      watermark:"not_evaluated"};
+  });
+});
 const artifacts={};
 const file=Buffer.from("synthetic archive bytes");
 for(const kind of ["extension","npm"]) {
@@ -17,9 +29,8 @@ for(const kind of ["extension","npm"]) {
     contents,artifact:{file:name,bytes:file.length,sha256:sha256(file)}};
   for(const browser of ["chromium","firefox"]) artifacts[join(kind,browser+"-results.json")]={
     browser,browser_version:"test",package_kind:kind,source_commit:source,wasm_sha256:engineHash,
-    archive_sha256:sha256(file),anchors_sha256:anchor,rows:Array.from({length:24},(_,i)=>({
-      file:"case-"+i,trust:"production",ok:true,expected:"inconclusive",actual:"inconclusive"
-    }))
+    archive_sha256:sha256(file),anchors_sha256:anchor,test_ca_sha256:testCa,rows,
+    version:"0.3.0",source_dirty:false,matching:24,total:24
   };
 }
 const pair=(changes={})=>pairEvidence("extension","npm",source,lock,p=>{
@@ -34,4 +45,18 @@ for(const [field,value,reason] of [
 ]) assert.throws(()=>pair({[meta]:{...artifacts[meta],[field]:value}}),reason);
 assert.throws(()=>pair({[report]:{...artifacts[report],archive_sha256:"other"}}),/different archive/);
 assert.throws(()=>pair({[join("npm","test.tgz")]:Buffer.alloc(file.length)}),/archive digest/);
-console.log("Candidate evidence rejects mixed revisions, dirty/dev builds, oversized WASM and mismatched archive or browser evidence.");
+for(const row of [
+  {file:"unlisted-fixture.jpg"}, {sha256:"other"}, {trust:"production"}, {trust:"other"},
+  {expected:"verified",actual:"verified"}, {c2pa:"not_evaluated"}, {watermark:"no_signal"}, {ok:false}
+]) {
+  const index="trust" in row ? 1 : 0;
+  assert.throws(()=>pair({[report]:{...artifacts[report],
+    rows:rows.map((entry,i)=>i===index ? {...entry,...row} : entry)}}),/offline lab rows/);
+}
+for(const [field,value,reason] of [
+  ["version","0.2.0",/version/], ["source_dirty",true,/clean/],
+  ["test_ca_sha256","other",/test certificate/], ["matching",23,/offline lab count/],
+  ["total",25,/offline lab count/]
+]) assert.throws(()=>pair({[report]:{...artifacts[report],[field]:value}}),reason);
+assert.throws(()=>pair({[report]:undefined}),/offline report missing/);
+console.log("Candidate evidence rejects mixed revisions, dirty/dev builds, oversized WASM and mismatched archive, report or fixture evidence.");

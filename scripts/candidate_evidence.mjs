@@ -5,8 +5,11 @@ import { readFileSync as read } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkInventory, reviewedAnchors, sha256 } from "./package_checks.mjs";
+import { expectedRows, vectorDirectory } from "./offline-lab/expected_rows.mjs";
 
 export function pairEvidence(extension, npm, sourceCommit, lockDigest, readBytes = read) {
+  const rows = expectedRows(vectorDirectory);
+  const testCa = sha256(read(join(vectorDirectory, "test_ca.pem")));
   const anchors = JSON.parse(readBytes(join(extension, "artifact-evidence.json"))).anchors;
   assert.ok(anchors?.reviewed_content === true && anchors.certificate_content_sha256 === reviewedAnchors,
     "reviewed extension anchor evidence required");
@@ -30,7 +33,10 @@ export function pairEvidence(extension, npm, sourceCommit, lockDigest, readBytes
     assert.ok([[meta.wasm.raw,7_000_000],[meta.wasm.gzip,2_500_000]]
       .every(([bytes,limit])=>Number.isSafeInteger(bytes) && bytes>0 && bytes<=limit),"WASM budget exceeded");
     const browsers=["chromium","firefox"].map(browser=>{
-      const report=json(browser+"-results.json");
+      const name=browser+"-results.json";
+      const raw=readBytes(join(dir,name));
+      assert.ok(raw,"offline report missing: "+join(dir,name));
+      const report=JSON.parse(raw);
       assert.equal(report.browser,browser);
       assert.ok(report.browser_version,"browser version required");
       assert.equal(report.source_commit,sourceCommit);
@@ -38,9 +44,12 @@ export function pairEvidence(extension, npm, sourceCommit, lockDigest, readBytes
       assert.equal(report.archive_sha256,meta.artifact.sha256,"browser results belong to a different archive");
       assert.equal(report.wasm_sha256,meta.wasm.sha256);
       assert.equal(report.anchors_sha256,anchors.sha256);
-      assert.equal(report.rows.length,24);
-      assert.equal(new Set(report.rows.map(r=>JSON.stringify([r.file,r.trust]))).size,24,"duplicate browser cases");
-      assert.ok(report.rows.every(r=>r.ok===true && r.expected===r.actual),"offline lab did not pass");
+      assert.equal(report.version,meta.version,"browser report version mismatch");
+      assert.equal(report.source_dirty,meta.source_dirty,"browser report must come from clean source");
+      assert.equal(report.test_ca_sha256,testCa,"browser report test certificate mismatch");
+      assert.equal(report.matching,rows.length,"offline lab count mismatch");
+      assert.equal(report.total,rows.length,"offline lab count mismatch");
+      assert.deepEqual(report.rows,rows,"unexpected offline lab rows in "+join(dir,name));
       return {browser,version:report.browser_version,matched:report.rows.length};
     });
     const {version,engine,toolchain,wasm_pack,node,optimization,wasm,artifact}=meta;
