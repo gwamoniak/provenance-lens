@@ -1,5 +1,18 @@
 # Development status — Provenance Lens
 
+## Current status — 2026-12-26
+
+Version **0.3.0 is a review candidate**, not a new published release. P0–P5 are on GitHub `main` at `847c460`; [post-merge CI](https://github.com/gwamoniak/provenance-lens/actions/runs/51993917860) passed for that revision. P6 is prepared separately on `codex/p6-release-candidate`. Follow the [P0–P6 improvement plan](PROVENANCE_LENS_IMPROVEMENT_EXECPLAN.md) and [P6 review checklist](docs/reviews/P6_RELEASE_CANDIDATE.md).
+
+- **Browser:** checks selected HTTP(S) or readable page-local blob bytes, not displayed pixels. Scanning is off until the user opts in and grants site access. The inspector compares a page observation with a download without another image request. The browser build checks C2PA locally; it does not run pixel watermark, Claude text, SynthID, registry or heuristic checks.
+- **Native:** C2PA and existing DWT/bzh probes retain their existing scope. P5 connects the production probes to a source-grouped holdout audit. Fixtures verify this workflow; no new accuracy or sensitivity claim is supported.
+- **Trust and dependencies:** C2PA remains at 0.90.13, with the reviewed 28-anchor bundle. The sequence 9 trust candidate and SDK 0.92.10 trial remain separate and unapproved for integration. Prototype registry work does not enable a product client or deployment.
+- **Before release:** disposition the applicable advisory findings and complete human review and the advertised-platform [P4 installed-browser checks](docs/P4_TESTING.md). Local/automated test passes do not cover native menu and permission dialogs, live Gemini, or Mac installation. No publication is authorized by package evidence.
+
+## History — snapshots as recorded at the time
+
+The entries below describe earlier branches, builds and approval scopes; they do not override the current status.
+
 **2026-12-20 P2.** [P0/P1 CI passed](https://github.com/gwamoniak/provenance-lens/actions/runs/50651722953). [P2 maintenance and review evidence](docs/reviews/P2_IMPLEMENTATION.md) records the local maintenance work and independent trust-list and SDK candidates. The production anchor bundle and SDK pin on the maintenance branch are unchanged. The SDK review candidate exceeds the WASM package budget. No P2 branch is merged or published.
 
 **2026-12-20 implementation.** [P0 and P1](PROVENANCE_LENS_IMPROVEMENT_EXECPLAN.md) are implemented locally on `codex/p0-p1-browser-reliability` with the pending blob work. Six clean-source suites and the packaged Brave/Chromium worker tests passed, including an interrupted retry. Fedora WSL supplied the native build. Windows MSVC and committed-candidate CI remain open. [P2 investigation](docs/reviews/P2_INVESTIGATION.md) documents current dependency and trust review needs. No trust, release or main change. Earlier snapshots below are historical.
@@ -8,17 +21,17 @@
 
 Snapshot: **2026-09-18**, approved N0–N6 implementation/preparation is now integrated into **local main** at merge point `3ad82a0`. Version 0.3.0 remains unreleased. Main has not been pushed. The consolidated plan is [PROVENANCE_LENS_NEXT_EXECPLAN.md](PROVENANCE_LENS_NEXT_EXECPLAN.md); historical approvals remain in the original plans.
 
-## Current position
+### September integration snapshot
 
 Post-merge validation: `cargo test --workspace --locked --offline` passed on local main (69 tests, one optional model test ignored). Combined-candidate CI `35364243397` succeeded for `2953dc4`; subsequent approval/status edits are documentation-only. Remote main remains `4445872`.
 
 **Local merge complete, 2026-09-18:** maintainer explicitly approved the existing N0/N1/N3–N4/N5 trust-related candidate `2953dc4`; sign-off was recorded in `3ad82a0`. CI `35364243397` passed, and local main fast-forwarded to the approved branch. No push or publication. Remaining certificate/data/G3/release gates are unchanged. Historical pending-approval/unmerged statements below are superseded only for this reviewed scope.
 
-**Latest:** N5 prototype hardening and N6 calibration/package preparation are implemented locally; see [N5 review](docs/reviews/N5_REGISTRY_REVIEW.md) and [N6 review](docs/reviews/N6_RELEASE_REVIEW.md). N3/N4 is pushed and CI `35362161502` passed. Main is unchanged. Both development archives pass extracted-engine checks; the extension passes Chromium/Firefox tests. Full N5/N6 acceptance still needs G3 approval, human reviews, candidate Ubuntu checks, independent holdout expansion and installed-extension smoke. Upstream trust now has 30 certificates versus the reviewed bundled 28; no anchors were changed. Older paragraphs below are historical snapshots.
+**September snapshot:** N5 prototype hardening and N6 calibration/package preparation are implemented locally; see [N5 review](docs/reviews/N5_REGISTRY_REVIEW.md) and [N6 review](docs/reviews/N6_RELEASE_REVIEW.md). N3/N4 is pushed and CI `35362161502` passed. Main is unchanged. Both development archives pass extracted-engine checks; the extension passes Chromium/Firefox tests. Full N5/N6 acceptance still needs G3 approval, human reviews, candidate Ubuntu checks, independent holdout expansion and installed-extension smoke. Upstream trust now has 30 certificates versus the reviewed bundled 28; no anchors were changed. Older paragraphs below are historical snapshots.
 
 **2026-09-18 update:** N3/N4 `77ff1e7` is pushed. N5 prototype hardening is on `codex/n5-n6-registry-release`; see `docs/reviews/N5_REGISTRY_REVIEW.md`. Product registry remains disabled pending explicit G3 sequencing approval and review. N6 preparation is in progress; no new release or main change. Older snapshot paragraphs below retain their dated context.
 
-**Latest:** N1/N2 `976aa35` was pushed at the user's request and [GitHub CI passed](https://github.com/gwamoniak/provenance-lens/actions/runs/35261458076). N3/N4 is implemented locally: signed watermark declarations (not detection), Claude capability documentation, local-file inspection, previewed unsigned receipts, and two-file comparison. See [N3/N4 review evidence](docs/reviews/N3_N4_REVIEW.md). Main and production trust anchors are unchanged. Human review remains required before merge; N3/N4 has not been pushed.
+**September snapshot:** N1/N2 `976aa35` was pushed at the user's request and [GitHub CI passed](https://github.com/gwamoniak/provenance-lens/actions/runs/35261458076). N3/N4 is implemented locally: signed watermark declarations (not detection), Claude capability documentation, local-file inspection, previewed unsigned receipts, and two-file comparison. See [N3/N4 review evidence](docs/reviews/N3_N4_REVIEW.md). Main and production trust anchors are unchanged. Human review remains required before merge; N3/N4 has not been pushed.
 
 C1's generic SVG/C2PA 0.90.13 implementation is approved and already merged into **local main**. A read-only remote check on this date confirmed remote main at `4445872`; local main is seven commits ahead. No push, merge, release, or runtime-code change was performed during the September planning review. The new plan is on `codex/development-roadmap-refresh`, created from local main in the real project folder.
 
@@ -26,7 +39,7 @@ The latest code has a working cryptographic verifier, native watermark detectors
 
 N0 is now implemented locally on `codex/n0-reproducible-baseline` (from local main, carrying the reviewed plan). Its locked Rust/wasm-pack/C2PA baseline, formatter, strict lint, reduced-feature suite, and actual WASM smoke pass. The C2PA version did not change: its compatible range became an exact requirement for reviewed 0.90.13. A fresh clone passed the locked offline workspace tests and retained the pre-N0 lockfile SHA-256 after an explicit line-ending rule fixed Windows checkout conversion. These changes passed remote CI with N1/N2 on 2026-09-17; maintainer review remains required before merging the dependency-manifest change.
 
-## Capabilities and evidence boundaries
+### Historical capability snapshot
 
 N1/N2 are implemented, pushed, and tested on `codex/n1-n2-evidence-reliability`. Detector failures are explicit, the recovered model is identity-pinned, input/fetch/queue limits are enforced, and browser evidence follows current image generations with fresh fetches and explicit scan consent. See [the review packet](docs/reviews/N1_N2_REVIEW.md). The shared C2PA execution cutoff still needs human sign-off; no merge has occurred.
 
@@ -44,11 +57,11 @@ N1/N2 are implemented, pushed, and tested on `codex/n1-n2-evidence-reliability`.
 
 The four canonical verdict phrases and precedence remain unchanged. No data is not proof of authenticity. No successful check should be implied when a detector could not run.
 
-## Fresh verification results
+### Historical verification results
 
-**Latest N3/N4:** 66 workspace tests passed/one optional model ignored; reduced-feature core 43 passed; formatter/strict lint passed. Twelve real-WASM vectors plus explicit declaration and recovery checks pass. Raw/gzip WASM: **6,968,175 / 2,341,807 bytes**. Node checks and both Chromium/Firefox lifecycle/offline-inspector suites pass, including keyboard download matching the receipt preview and unchanged production-anchor rejection of the test signer. No new model calibration, full fuzz/advisory run, or vendor-positive claim is made.
+**September N3/N4:** 66 workspace tests passed/one optional model ignored; reduced-feature core 43 passed; formatter/strict lint passed. Twelve real-WASM vectors plus explicit declaration and recovery checks pass. Raw/gzip WASM: **6,968,175 / 2,341,807 bytes**. Node checks and both Chromium/Firefox lifecycle/offline-inspector suites pass, including keyboard download matching the receipt preview and unchanged production-anchor rejection of the test signer. No new model calibration, full fuzz/advisory run, or vendor-positive claim is made.
 
-**Latest N1/N2 candidate:** workspace tests **60 passed, one ignored**, optional model known-answer test **one passed**, reduced-feature suite **37 passed**, formatter and strict lint passed. Fresh WASM passes eleven vectors plus oversized-input/recovery and sampled hostile SVG checks; raw/gzip sizes are **6,947,729 / 2,334,154 bytes**. Node bounds/background tests and Chromium/Firefox content-script tests pass. The browser harness uses real DOM and WASM but substitutes extension messaging; the background harness separately substitutes browser APIs. Exact commands, hashes, and limits are in the review packet.
+**September N1/N2 candidate:** workspace tests **60 passed, one ignored**, optional model known-answer test **one passed**, reduced-feature suite **37 passed**, formatter and strict lint passed. Fresh WASM passes eleven vectors plus oversized-input/recovery and sampled hostile SVG checks; raw/gzip sizes are **6,947,729 / 2,334,154 bytes**. Node bounds/background tests and Chromium/Firefox content-script tests pass. The browser harness uses real DOM and WASM but substitutes extension messaging; the background harness separately substitutes browser APIs. Exact commands, hashes, and limits are in the review packet.
 
 The table below preserves the **earlier planning snapshot**, not current failures:
 
@@ -68,7 +81,7 @@ Fresh release-profile WASM, without the separate wasm-opt pass: **6,946,939 raw 
 
 Not refreshed for the candidate: installed-extension permission dialogs, full fuzzing, advisory audit, upstream certificate contents, store/npm publication state, full calibration, or genuine positive vendor specimens. Earlier evidence remains historical, not a substitute for these checks on a release candidate.
 
-## Recommended next sequence
+### Previous recommended sequence
 
 1. **N0 — Included in green remote CI.** Obtain the maintainer's dependency-manifest sign-off before merge.
 2. **N1–N2 — Pushed; CI passed.** Review the bounded C2PA execution surface and complete installed-extension permission-dialog smoke before release.
@@ -78,7 +91,7 @@ Not refreshed for the candidate: installed-extension permission dialogs, full fu
 
 These are proposals with acceptance criteria in the new plan, not approval to implement every item. No new hosted service, general AI classifier, upload connector, or blockchain feature is proposed.
 
-## Release and workflow cautions
+### Previous release and workflow cautions
 
 Source version fields still say `0.2.0`; July's historical records report store submissions and npm publication. Their current external status was not checked. Local main's C1 code must not be described as a newly published release.
 

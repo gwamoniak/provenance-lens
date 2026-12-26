@@ -27,7 +27,8 @@ This plan follows [the N0–N6 plan](PROVENANCE_LENS_NEXT_EXECPLAN.md). Keep [th
 - [ ] P4 acceptance — clean branch CI artifact, real native menu, grants, browser restart and rollback on Windows Brave, macOS Brave/Chrome and installed Firefox. Live Gemini remains a private opt-in exercise.
 - [x] P5 — Implemented the native holdout probe-to-audit workflow on `codex/p5-calibration-evidence` from green main `fe8e9a5`. See [the holdout instructions](docs/CALIBRATION.md#prespecified-holdout-workflow-p5).
 - [ ] P5 measurement acceptance — independent reviewed clean holdout and genuine bzh-positive sensitivity study. No new claims or integrations authorized.
-- [ ] P6 — Reconcile documentation and produce a reviewable distribution candidate.
+- [x] P6 — Reconcile documentation and prepare the clean paired candidate and [review checklist](docs/reviews/P6_RELEASE_CANDIDATE.md) on `codex/p6-release-candidate` from green main `847c460`.
+- [ ] P6 release authorization — retain exact candidate CI, disposition applicable advisories and complete the installed-platform matrix before publication.
 
 
 ## Context and Orientation
@@ -286,6 +287,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 
 ## Decision Log
+
+- 2026-12-26, P6. Prepare one clean ZIP/npm pair and bind the actual archive digests and offline browser evidence to the same commit, lock and engine. Keep the existing size gates and trust policy. Candidate assembly does not approve SDK/anchors, a platform waiver, a new detector claim, registry deployment or publication. Track advisory and fuzz outcomes separately from the green test job.
 
 - 2026-12-26, P5. One prespecified primary per held-out source and explicit detector/model/run identities are required. The exact production probes write bounded per-detector observations; the audit reports complete and missing coverage and rejects substituted siblings. Expose completed negatives in a partial watermark diagnostic without changing the aggregate tier or hit short circuit. Reuse the locked serde_json and sha2 as example/test-only dependencies; no SDK or trust update. The registry client, Claude text and SynthID remain gated. No personal corpus, live service or unreviewed model used.
 

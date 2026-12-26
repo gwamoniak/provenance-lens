@@ -57,6 +57,7 @@ jobs:
           node scripts/inspect_test.mjs
           node scripts/calibration_audit_test.mjs
           node scripts/package_checks_test.mjs
+          node scripts/candidate_evidence_test.mjs
           bash scripts/maintenance_review_test.sh
           bash scripts/check_sdk_update_test.sh
           bash scripts/trust_refresh_test.sh
@@ -87,6 +88,7 @@ jobs:
           export NODE_PATH="$PWD/target/browser-tests/node_modules"
           node scripts/package.mjs extension
           node scripts/package.mjs npm
+          node scripts/candidate_evidence.mjs dist/candidate-extension-* dist/candidate-npm-* > dist/candidate-evidence.json
           cp -R dist/candidate-extension-*/offline-lab target/portable-lab
       - name: Portable offline lab (extension engine)
         uses: actions/upload-artifact@v4
@@ -98,7 +100,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: offline-lab-evidence-${{ github.sha }}
-          path: dist/candidate-*/*.json
+          path: |
+            dist/candidate-*/*.json
+            dist/candidate-evidence.json
           if-no-files-found: error
       - name: Development handoff (P4 branch push only, not a release)
         if: github.event_name == 'push' && github.ref == 'refs/heads/codex/p4-installed-package'

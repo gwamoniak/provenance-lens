@@ -33,7 +33,7 @@ Different bytes do not establish that one file was derived from the other or tha
 
 ## Local-file inspection, receipts, and comparison
 
-On the N3/N4 development candidate, build the bundled engine and load/reload the unpacked extension as described in the README. Open the toolbar popup and choose **Inspect or compare local files**. Use the labeled file picker or drop one or two files onto the drop area; each file is limited to 25 MiB. No site grant is needed. The same bundled C2PA verifier and production anchor bundle run locally, including when offline. File bytes are never uploaded, and SVG/HTML is not displayed or executed as a preview.
+With the packaged extension loaded, open the toolbar popup and choose **Inspect or compare local files**. Use the labeled file picker or drop one or two files onto the drop area; each file is limited to 25 MiB. No site grant is needed. The same bundled C2PA verifier and production anchor bundle run locally, including when offline. File bytes are never uploaded, and SVG/HTML is not displayed or executed as a preview.
 
 One file shows its exact byte length, SHA-256, per-layer findings, and any verified credential claims. Two files show independent reports and explain evidence differences. A signed test JPEG verifies only with its test CA in an isolated development test; the production bundle correctly does not trust that CA. The three labeled flower SVGs contain no C2PA credentials. Neither an unsigned result nor a difference between files proves authenticity, authorship, or that B was derived from A.
 
@@ -52,7 +52,7 @@ Build it with `cargo build -p provenance-cli --release` (binary at `target/relea
 
 `lens verify` examines each file and prints a report per file. Flags may appear in any order:
 
-- `--trust-anchors <PEM>` — a PEM bundle of root certificates that signature chains may validate against. **Without it, no chain can validate as trusted**, so even validly signed assets report Tampered (unverifiable provenance). The ecosystem's canonical anchor set is the official C2PA conformance trust list — the copy the extension ships is at `extension/trust/anchors.pem`, refreshed via `sh scripts/update_trust_list.sh`.
+- `--trust-anchors <PEM>` — a PEM bundle of root certificates that signature chains may validate against. **Without it, no chain can validate as trusted**, so even validly signed assets report Tampered (unverifiable provenance). The extension ships a reviewed snapshot at `extension/trust/anchors.pem`. Upstream trust changes are reviewed separately; don’t replace the candidate bundle to make a test pass.
 - `--json` — one JSON object per line per file (shape below) instead of the human report.
 - `--watermark-model <ONNX>` — adds the IMATAG Stable Signature "bzh" watermark classifier to the watermark probes for this run. The model is not bundled: IMATAG publishes the weights (MIT) as a PyTorch model, and `scripts/export_stable_signature_onnx.py` exports them to the ONNX file this flag consumes. Honest coverage note: this classifier recognizes ONLY images produced by IMATAG's own bzh-watermarked SDXL-VAE variants — it is not a general Stable Signature detector. Measured behavior under common transformations: `docs/CALIBRATION.md`.
 
@@ -119,11 +119,11 @@ Parse the `verdict` id and branch on the exit code; display the `phrase` verbati
 
 ## The browser extension
 
-One codebase for Chrome and Firefox (Firefox 128 or newer). Until the store listings are live, load it unpacked: build the engine first (`wasm-pack build crates/provenance-wasm --target web --out-dir ../../extension/pkg`), then Chrome: chrome://extensions → Developer mode → Load unpacked → `extension/`; Firefox: about:debugging → This Firefox → Load Temporary Add-on → `extension/manifest.json`.
+Use the [installer and rollback guide](P4_TESTING.md) to load the identified candidate ZIP in Brave, Chrome or Firefox (128 or newer). No Rust toolchain is needed to load an extracted ZIP. Firefox’s temporary add-on must be loaded again after a restart.
 
 ### Verifying one image (no permissions beyond the click)
 
-Right-click any image → **"Verify provenance with Provenance Lens"**. The extension fetches that image file, checks it locally, shows the verdict on the toolbar badge (VER green / IND amber / INC gray / TAM red; ERR black for errors), and opens the popup with the full report and retrieval time. This checks the fetched file, not the page's displayed pixels: a server can return different bytes on another request. **Verify again** fetches anew. Image bytes are never uploaded. Fetching has a 15-second deadline and a streamed 25 MiB limit, including responses without a Content-Length header. Errors are shown as errors, never dressed as a verdict.
+Right-click any image → **"Verify provenance with Provenance Lens"**. The extension retrieves the image bytes and checks those bytes locally. Open the toolbar popup if it doesn’t open automatically. A completed check shows a badge and retrieval time; unavailable access shows Not examined, not a verdict. This checks the fetched file, not the page's displayed pixels: a server can return different bytes on another request. **Verify again** reads the selected source anew if it is still available. Some previews use page-local `blob:` addresses rather than ordinary HTTP(S) URLs. Those reads require the original top-level page and its current image; an expired or revoked blob may need the download fallback. Image bytes are never uploaded. Fetching has a 15-second deadline and a streamed 25 MiB limit, including responses without a Content-Length header. Errors are shown as errors, never dressed as a verdict.
 
 ### Page scanning (opt-in, per site)
 
@@ -143,6 +143,10 @@ To stop: popup → "Stop scanning \<host\>". Badges disappear and active/queued 
 
 `contextMenus` (the right-click entry), `activeTab` (fetch the image you right-clicked, from the page you are on), `storage` (session last result and a local list of explicit scanning choices), `scripting` (register the script where scanning consent and host permission both exist). Host access is exclusively opt-in at runtime — nothing at install. No analytics, no remote code.
 
+### What the extension remembers
+
+The most recent selection is held in extension session storage, including the image address needed for retry, retrieval time, report and comparison identifiers. Image bytes are not retained there. Only the origin is displayed in the popup for normal HTTP(S) results. Replacing the result, navigating or closing its tab, loss of applicable access, or ending the browser session can retire it. Stopping scanning clears scan-owned results, not an independent selection. Durable local storage holds explicit scan choices; host grants are managed separately by the browser. Files you explicitly save are yours to retain or delete.
+
 ## The npm package
 
 The engine is packaged as `@provenance-lens/verify-wasm` (`sh scripts/package_npm.sh` → tarball in `dist/`). API, JSON shape, and wording are identical to everything above; usage examples for Node and bundlers are in the package README (`crates/provenance-wasm/README.md`). Remember the trust-anchor rule: pass a PEM bundle, or nothing can verify as trusted.
@@ -153,7 +157,7 @@ The engine is packaged as `@provenance-lens/verify-wasm` (`sh scripts/package_np
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace          # includes corpus, parity, cert-policy, wording audits
 
-The test corpus (`crates/provenance-core/tests/vectors/`, eleven vectors, JPEG + PNG + SVG) is generated by a self-verifying tool — `cargo run -p provenance-core --example gen_vectors` — that refuses to write a vector whose verdict does not match its catalogue entry and refreshes the committed fuzz seeds. Raster vectors exercise hint-free sniffing; SVG vectors use the explicit MIME path. The compiled WASM artifact is smoked in Node with `node scripts/wasm_smoke.mjs`, and the browser flows have a manual smoke page: `node scripts/serve_testpage.mjs` → http://localhost:8917 (includes a deliberately access-blocked second-origin image for the page-scan flow). Fuzzing: `cargo +nightly fuzz run manifest_parsing fuzz/corpus fuzz/corpus_seed`.
+The test corpus (`crates/provenance-core/tests/vectors/`, twelve vectors, JPEG + PNG + SVG) is generated by a self-verifying tool — `cargo run -p provenance-core --example gen_vectors` — that refuses to write a vector whose verdict does not match its catalogue entry and refreshes the committed fuzz seeds. Raster vectors exercise hint-free sniffing; SVG vectors use the explicit MIME path. The compiled WASM artifact is smoked in Node with `node scripts/wasm_smoke.mjs`, and the browser flows have a manual smoke page: `node scripts/serve_testpage.mjs` → http://localhost:8917 (includes a deliberately access-blocked second-origin image for the page-scan flow). Fuzzing: `cargo +nightly fuzz run manifest_parsing fuzz/corpus fuzz/corpus_seed`.
 
 ## Troubleshooting
 
@@ -161,4 +165,4 @@ The test corpus (`crates/provenance-core/tests/vectors/`, eleven vectors, JPEG +
 - **"could not fetch the image (network failure or cross-origin restrictions)"**: the image's host does not allow the read. In page-scan mode this shows as the · · · marker with the allow-access offer; in the right-click flow, the asset was simply not examined — the verdict is an error, not a tier.
 - **A validly signed image reports Tampered with "does not chain to a configured trust anchor"**: working as designed — you have no anchors configured (CLI without `--trust-anchors`), or the signer's root is not in your list. Unverifiable provenance is reported conservatively.
 - **"media type … is not supported" / "unrecognized media type"**: the container is outside the supported set; the c2pa layer reports itself not evaluated rather than guessing.
-- **My own photo says Inconclusive**: expected, and not a judgment. Your camera or editor did not embed Content Credentials (or a platform stripped them). Inconclusive means exactly what it says: no provenance data was found. This does NOT mean the asset is authentic — and it does not mean it isn't.
+- **My own photo says Inconclusive**: expected, and not a judgment. The checked bytes may not carry credentials; the result does not tell you why. Inconclusive means exactly what it says: no provenance data was found. This does NOT mean the asset is authentic — and it does not mean it isn't.
