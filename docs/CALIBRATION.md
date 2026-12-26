@@ -95,7 +95,27 @@ N6 interpretation correction (2026-09-18): historical counts below are preserved
 
 For the next run, record each file's SHA-256, source ID shared by every HR/LR/crop/re-encoded sibling, provenance URL or acquisition record, permission/license, negative-label basis, and calibration/holdout assignment. Assign splits by source before threshold tuning. Select one prespecified held-out original per independent source for the primary false-positive calculation; transformation performance is a separate paired analysis. Existing calibration photographs cannot be reclassified as unseen holdout data. Deduplicate exact bytes, review near-duplicates and acquisition lineage, and retain detector outcomes (hit/negative/unavailable) with exact model/code identities. Software checks cannot establish independence or truthful labels.
 
-`node scripts/calibration_audit.mjs manifest.json` checks the JSON format documented at the top of that script, exact byte hashes, shared-source splits and deduplication; optional source-level results produce exact one-sided bounds even when hits occur. It refuses repeated source outcomes, never counts unavailable checks as negatives, and reports missing outcomes. `node scripts/calibration_audit_test.mjs` is the runnable regression. Results must be transcribed from retained production `measure_fpr`/`calibrate` evidence; the audit does not itself run detectors or authenticate a supplied result. Do not choose a favorable sibling after seeing its score.
+### Prespecified holdout workflow (P5)
+
+Use a clean checkout and keep the plan and evidence local, outside the checkout or under its ignored `target/` directory. Freeze detector thresholds and commit the code before selecting the held-out originals. In the manifest, give each sample `path` (relative to the manifest or absolute), lowercase `sha256`, `source_id`, `split` (`calibration` or `holdout`), `source`, `license`, and `clean_basis`. Set `"primary": true` on exactly one original per held-out source. Keep siblings under the same ID with no primary flag. Add a run plan:
+
+    "run": {
+      "id": "holdout-01",
+      "revision": "<full git rev-parse HEAD>",
+      "detectors": { "stable-diffusion-invisible-watermark": null }
+    }
+
+To request bzh, also add `"imatag-stable-signature-bzh": "4f7d80027d5d7ecf5c176fabc3d86c8ccd791cc5c830d23a96114425cd1f3e57"` under detectors. Use the existing reviewed model only. Review acquisition records, licenses, clean labels, split leakage and near duplicates first. Keep an immutable copy of the plan before any results are seen.
+
+    node scripts/calibration_audit.mjs path/to/holdout.json
+    cargo run --release --locked -p provenance-core --example measure_fpr -- --manifest path/to/holdout.json > target/holdout.ndjson
+    node scripts/calibration_audit.mjs path/to/holdout.json target/holdout.ndjson
+
+For bzh add `--features stable-signature` before `--example` and `--model path/to/bzh.onnx` after the manifest path. Use UTF-8 output (PowerShell 7 or a POSIX shell). The directory-summary invocation still works for exploratory checks; it is not the holdout evidence path. Use `cargo run` from the identified checkout so the probe is rebuilt if needed. The revision is the source checkout label, not a binary attestation. Keep the toolchain, locked dependency snapshot, exact model and run logs with the plan. Dirty checkouts can rehearse but cannot meet the numerical gate.
+
+The probe emits a JSON line for each primary × requested detector with run ID, code revision, checkout state, source ID, planned and observed sample/model digests, outcome, and reason/detail when unavailable. It reads at most 25 MiB plus one byte per sample, decodes once with the production limits, and probes the exact verified bytes. Missing, changed, oversized or undecodable input produces explicit unavailable rows. A missing, unsupported or rejected model does not erase the other detector's result. The audit checks the retained files, joins by primary digest and run/model identity, rejects duplicate rows and reports hits, negatives, unavailable, missing, total and completed coverage. Confirm the probe exited successfully before interpreting the log. A bound on completed cases alone cannot pass the target when any planned case for that detector is missing or unavailable.
+
+The software cannot establish source independence, clean labels, or authenticate unsigned results. Never choose a favorable sibling after seeing its score. `node scripts/calibration_audit_test.mjs` tests the evidence rules. `node scripts/calibration_probe_test.mjs` (after building the example in the default target directory) runs existing fixtures through the production probe and audit; these are wiring checks, not a calibration corpus.
 
 The target of at least 3,000 reviewed independent held-out clean sources and genuine bzh-generated positives is **not yet met**. No new corpus was downloaded or claimed. The existing bzh positives remain VAE-roundtripped photograph proxies. The exact supported export remains ONNX opset 17, f32 NCHW `[1,3,512,512]` to `[1,2]`, RGB Catmull-Rom bicubic resize, `(x/255 - 0.5)/0.5`, decision `logits[0] < 0`, with the pinned weights/export digests above. Exporter/runtime versions affect bytes; a different export needs new review, not a digest bypass.
 

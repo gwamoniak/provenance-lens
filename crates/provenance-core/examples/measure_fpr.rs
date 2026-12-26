@@ -14,6 +14,7 @@
 //! IMATAG bzh classifier is measured over the same corpus alongside the
 //! DWT detector; hits are reported per detector.
 
+use std::io::Read;
 use std::path::Path;
 
 use provenance_core::layers::sd_dwt::SdInvisibleWatermark;
@@ -21,28 +22,43 @@ use provenance_core::layers::watermark::{
     decode_rgb, DecodedImage, DetectorResult, WatermarkDetector,
 };
 
+#[path = "measure_fpr/planned.rs"]
+mod planned;
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "--manifest") {
+        if let Err(err) = planned::run(&args[1..]) {
+            eprintln!("measure_fpr: {err}");
+            std::process::exit(2);
+        }
+        return;
+    }
     let mut dir = None;
     let mut model = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            "--model" => model = it.next().cloned(),
-            other => dir = Some(other.to_string()),
+            "--model" if model.is_none() => {
+                model = Some(it.next().unwrap_or_else(|| usage()).clone())
+            }
+            other if dir.is_none() && !other.starts_with("--") => dir = Some(other.to_string()),
+            _ => usage(),
         }
     }
-    let Some(dir) = dir else {
-        eprintln!("usage: measure_fpr <directory of clean images> [--model <bzh.onnx>]");
-        std::process::exit(2);
-    };
-    let mut detectors: Vec<Box<dyn WatermarkDetector>> = vec![Box::new(SdInvisibleWatermark)];
+    let dir = dir.unwrap_or_else(|| usage());
+    let detectors: Vec<Box<dyn WatermarkDetector>> = vec![Box::new(SdInvisibleWatermark)];
+    #[cfg(feature = "stable-signature")]
+    let mut detectors = detectors;
     #[cfg(feature = "stable-signature")]
     if let Some(model_path) = &model {
         use provenance_core::layers::stable_signature::StableSignatureBzh;
-        match std::fs::read(model_path)
-            .map_err(|e| e.to_string())
-            .and_then(|bytes| StableSignatureBzh::from_onnx_bytes(&bytes))
+        match read_bounded(
+            Path::new(model_path),
+            provenance_core::layers::stable_signature::MAX_MODEL_BYTES,
+        )
+        .map_err(|e| e.to_string())
+        .and_then(|bytes| StableSignatureBzh::from_onnx_bytes(&bytes))
         {
             Ok(det) => detectors.push(Box::new(det)),
             Err(err) => {
@@ -72,7 +88,7 @@ fn main() {
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.is_dir() {
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
                 stack.push(path);
                 continue;
             }
@@ -129,6 +145,28 @@ fn main() {
 }
 
 fn load_rgb(path: &Path) -> Option<DecodedImage> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = read_bounded(path, provenance_core::pipeline::MAX_ASSET_BYTES).ok()?;
     decode_rgb(&bytes).ok()
+}
+
+fn usage() -> ! {
+    eprintln!("usage: measure_fpr <directory of clean images> [--model <bzh.onnx>]\n       measure_fpr --manifest <plan.json> [--model <bzh.onnx>]");
+    std::process::exit(2);
+}
+
+fn read_bounded(path: &Path, max: usize) -> std::io::Result<Vec<u8>> {
+    if !path.metadata()?.is_file() {
+        return Err(std::io::Error::other("expected a regular file"));
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(max as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > max {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::FileTooLarge,
+            "byte limit exceeded",
+        ));
+    }
+    Ok(bytes)
 }

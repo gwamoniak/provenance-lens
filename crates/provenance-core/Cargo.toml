@@ -53,6 +53,9 @@ pkcs8 = { version = "0.10", features = ["pem"] }
 rasn = "0.28"
 rasn-pkix = "0.28"
 sha1 = "0.10"
+# Native calibration example only; both versions already resolve in Cargo.lock.
+serde_json = "=1.0.157"
+sha2 = "=0.10.9"
 
 [[example]]
 name = "gen_vectors"

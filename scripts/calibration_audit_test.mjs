@@ -11,7 +11,47 @@ assert.throws(()=>run([sample,{...sample,path:"b",split:"calibration"}]));
 assert.throws(()=>run([sample,{...sample,path:"b",source_id:"two"}]));
 assert.throws(()=>run([{...sample,sha256:"0".repeat(64)}]));
 assert.equal(run([sample,{...sample,path:"b"}]).holdout_source_groups,1);
-const report=audit({samples:[sample],results:[{detector:"dwt",source_id:"one",outcome:"unavailable"}]},".",()=>Buffer.from("a"));
-assert.equal(report.detectors[0].completed,0); assert.equal(report.detectors[0].upper_one_sided_95,null);
-assert.throws(()=>audit({samples:[sample],results:[{detector:"dwt",source_id:"one",outcome:"negative"},{detector:"dwt",source_id:"one",outcome:"negative"}]},".",()=>Buffer.from("a")));
+const detector="stable-diffusion-invisible-watermark", bzh="imatag-stable-signature-bzh";
+const hash = text => createHash("sha256").update(text).digest("hex");
+const model="4f7d80027d5d7ecf5c176fabc3d86c8ccd791cc5c830d23a96114425cd1f3e57";
+const plan={samples:[{...sample,primary:true},{...sample,path:"b",sha256:hash("b")}],
+  run:{id:"run-1",revision:"1".repeat(40),detectors:{[detector]:null,[bzh]:model}}};
+const row={detector,source_id:"one",sha256:sample.sha256,observed_sha256:sample.sha256,
+  run_id:plan.run.id,revision:plan.run.revision,source_dirty:false,model_sha256:null,observed_model_sha256:null,outcome:"negative",reason:null};
+const check = (results, samples=plan.samples, read = file=>Buffer.from(file.slice(-1))) =>
+  audit({...plan,samples,results},".",read);
+const report=check([row]);
+assert.equal(report.detectors[0].completed,1);
+assert.equal(report.detectors[0].negatives,1);
+assert.equal(report.detectors[0].total,1);
+assert.equal(report.detectors[0].coverage,1);
+assert.equal(report.detectors[1].missing,1);
+assert.equal(report.detectors[1].coverage,0);
+assert.equal(report.detectors[1].upper_one_sided_95,null);
+assert.throws(()=>check([row,row]),/one prespecified/);
+assert.throws(()=>check([{...row,sha256:hash("b"),observed_sha256:hash("b")}]),/prespecified digest/);
+assert.throws(()=>check([{...row,observed_sha256:hash("b")}]),/observed digest/);
+assert.throws(()=>check([{...row,run_id:"different"}]),/run ID/);
+assert.throws(()=>check([{...row,detector:bzh,model_sha256:null}]),/model digest/);
+assert.throws(()=>check([row],plan.samples.map(s=>({...s,primary:true}))),/one primary/);
+assert.throws(()=>check([], [sample]),/missing primary/);
+const missing={...row,observed_sha256:null,outcome:"unavailable",reason:"read_failed"};
+const absent=check([missing],plan.samples,file=>{if(file.endsWith("a")) throw Error("missing");return Buffer.from("b");});
+assert.equal(absent.detectors[0].unavailable,1);
+assert.equal(absent.detectors[0].total,1);
+assert.equal(absent.detectors[0].numerical_target_met,false);
+assert.throws(()=>check([row],plan.samples,()=>{throw Error("missing");}),/could not verify/);
+assert.throws(()=>audit({samples:[sample],results:[row]},".",()=>Buffer.from("a")),/run required/);
+
+// Synthetic complete and incomplete 3,000-source ledgers: no corpus claim.
+const ids = Array.from({length:3000}, (_,i)=>String(i));
+const many={run:{...plan.run,detectors:{[detector]:null}},samples:ids.map(id=>({
+  ...sample,path:id,source_id:id,sha256:hash(id),primary:true
+}))};
+const rows=many.samples.map(({source_id,sha256})=>({...row,source_id,sha256,observed_sha256:sha256}));
+const gate=results=>audit({...many,results},".",file=>Buffer.from(file.split(/[\\/]/).at(-1))).detectors[0];
+assert.equal(gate(rows).numerical_target_met,true);
+assert.equal(gate(rows.slice(1)).numerical_target_met,false);
+assert.equal(gate([{...rows[0],source_dirty:true},...rows.slice(1)]).numerical_target_met,false);
+assert.equal(gate([{...rows[0],outcome:"hit"},...rows.slice(1)]).numerical_target_met,false);
 console.log("Calibration audit: grouping, split leakage, digests, missing/unavailable and exact confidence bounds pass.");

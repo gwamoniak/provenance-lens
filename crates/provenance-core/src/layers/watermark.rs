@@ -110,12 +110,13 @@ impl WatermarkLayer {
 
     fn probe(&self, image: &DecodedImage) -> LayerFinding {
         let mut incomplete = Vec::new();
+        let mut completed = Vec::new();
         for detector in &self.detectors {
             match detector.probe(image) {
                 DetectorResult::Detected(hit) => {
                     return LayerFinding::Indication { source: hit.source }
                 }
-                DetectorResult::NotDetected => {}
+                DetectorResult::NotDetected => completed.push(detector.vendor()),
                 DetectorResult::Unavailable { reason } => {
                     incomplete.push(format!("{}: {reason}", detector.vendor()))
                 }
@@ -124,9 +125,12 @@ impl WatermarkLayer {
         if incomplete.is_empty() {
             LayerFinding::NoSignal
         } else {
-            LayerFinding::NotEvaluated {
-                reason: incomplete.join("; "),
+            let mut reason = incomplete.join("; ");
+            if !completed.is_empty() {
+                reason.push_str("; completed with no signal: ");
+                reason.push_str(&completed.join(", "));
             }
+            LayerFinding::NotEvaluated { reason }
         }
     }
 }
@@ -183,13 +187,13 @@ pub fn decode_rgb(bytes: &[u8]) -> Result<DecodedImage, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    struct Mock(DetectorResult);
+    struct Mock(&'static str, DetectorResult);
     impl WatermarkDetector for Mock {
         fn vendor(&self) -> &'static str {
-            "mock"
+            self.0
         }
         fn probe(&self, _: &DecodedImage) -> DetectorResult {
-            self.0.clone()
+            self.1.clone()
         }
     }
     #[test]
@@ -203,7 +207,11 @@ mod tests {
             WatermarkLayer::with_detectors(
                 results
                     .into_iter()
-                    .map(|result| Box::new(Mock(result)) as Box<dyn WatermarkDetector>)
+                    .enumerate()
+                    .map(|(i, result)| {
+                        Box::new(Mock(if i == 0 { "first" } else { "second" }, result))
+                            as Box<dyn WatermarkDetector>
+                    })
                     .collect(),
             )
         };
@@ -212,7 +220,7 @@ mod tests {
         };
         assert!(
             matches!(layer(vec![DetectorResult::NotDetected, unavailable.clone()]).probe(&image),
-            LayerFinding::NotEvaluated { reason } if reason.contains("mock: runtime failure"))
+            LayerFinding::NotEvaluated { reason } if reason == "second: runtime failure; completed with no signal: first")
         );
         assert_eq!(
             layer(vec![DetectorResult::NotDetected]).probe(&image),

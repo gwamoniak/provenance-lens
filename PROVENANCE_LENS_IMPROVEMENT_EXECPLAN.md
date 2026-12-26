@@ -25,7 +25,8 @@ This plan follows [the N0–N6 plan](PROVENANCE_LENS_NEXT_EXECPLAN.md). Keep [th
 - [x] 2026-12-26 — Offline lab source, native checks and automatic browser gates for both packaged engines added locally. See [reproduction and release procedure](scripts/offline-lab/TEST-DESIGN.md). GitHub execution pending.
 - [x] 2026-12-26 — P4 implementation and local automated rehearsal on `codex/p4-installed-package`. [Portable test card](docs/P4_TESTING.md) and [measurements](docs/reviews/P4_INSTALLED_PACKAGE.md).
 - [ ] P4 acceptance — clean branch CI artifact, real native menu, grants, browser restart and rollback on Windows Brave, macOS Brave/Chrome and installed Firefox. Live Gemini remains a private opt-in exercise.
-- [ ] P5 — Make detector measurements traceable and keep registry/vendor work evidence-gated.
+- [x] P5 — Implemented the native holdout probe-to-audit workflow on `codex/p5-calibration-evidence` from green main `fe8e9a5`. See [the holdout instructions](docs/CALIBRATION.md#prespecified-holdout-workflow-p5).
+- [ ] P5 measurement acceptance — independent reviewed clean holdout and genuine bzh-positive sensitivity study. No new claims or integrations authorized.
 - [ ] P6 — Reconcile documentation and produce a reviewable distribution candidate.
 
 
@@ -286,6 +287,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 ## Decision Log
 
+- 2026-12-26, P5. One prespecified primary per held-out source and explicit detector/model/run identities are required. The exact production probes write bounded per-detector observations; the audit reports complete and missing coverage and rejects substituted siblings. Expose completed negatives in a partial watermark diagnostic without changing the aggregate tier or hit short circuit. Reuse the locked serde_json and sha2 as example/test-only dependencies; no SDK or trust update. The registry client, Claude text and SynthID remain gated. No personal corpus, live service or unreviewed model used.
+
 - 2026-12-26, P4. Install TypeScript 5.9.3 only under ignored test tooling to check the actual installed declarations under strict NodeNext resolution. No runtime dependency. A successful push of the named P4 branch can provide a development handoff containing the exact tested candidate, evidence and portable lab. No distribution on PRs, no store publication, no change to the SDK, production trust or browser permissions. Defer any worker redesign pending installed measurements.
 
 - 2026-12-26, P3. Reuse the local inspector and reference the current session result by opaque ID only. Recheck it after reading B and discard both panels on replacement. Never refetch A or persist a history. Compare the effective media hint separately from its source. Preserve the unsigned v1 receipt; a distinct opt-in comparison export includes only fixed categories and equality flags. No new permission, dependency, SDK, trust or verdict change.
@@ -303,6 +306,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 
 ## Outcomes & Retrospective
+
+P5: [post-merge CI](https://github.com/gwamoniak/provenance-lens/actions/runs/51988916086) passed on main `fe8e9a5` before branching. The previously source-only audit could not reject a swapped sibling or report an entirely absent detector. The new tests pin both cases, cover incomplete and dirty ledgers, and exercise the real native probe against existing fixtures. These tests are not a new FPR or sensitivity measurement.
 
 P4 development rehearsal: extracted Brave and Chromium workers, Chromium/Firefox inspector and page tests, two-tab overflow/abort/recovery, isolated JS/TypeScript consumer and both offline labs passed. The portable fixture test reads the shipped samples. Workflow syntax passed actionlint. Native menu and permission paths, full browser restarts, Mac installation and live Gemini are not covered by these automated results.
 

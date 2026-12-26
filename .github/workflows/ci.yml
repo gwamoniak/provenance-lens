@@ -62,6 +62,10 @@ jobs:
           bash scripts/trust_refresh_test.sh
       - name: wasm32 type-check (extension engine surface)
         run: cargo check -p provenance-wasm --target wasm32-unknown-unknown --locked
+      - name: Native calibration evidence round trip
+        run: |
+          cargo build --offline --locked -p provenance-core --example measure_fpr
+          node scripts/calibration_probe_test.mjs
       - name: Install wasm-pack 0.15.0
         run: cargo install wasm-pack --version 0.15.0 --locked
       - name: Build and exercise standalone WASM
