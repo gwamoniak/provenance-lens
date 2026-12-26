@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current status and build
 
-Use [development_status.md](development_status.md) for the dated current snapshot and [the P0–P6 improvement plan](PROVENANCE_LENS_IMPROVEMENT_EXECPLAN.md) for the active sequence and acceptance gates. Earlier milestone decisions remain in their ExecPlans. See [the P6 review checklist](docs/reviews/P6_RELEASE_CANDIDATE.md) for candidate assembly. The trust list, the SDK and publication require separate review or approval.
+Use [development_status.md](development_status.md) for the dated current snapshot and [the post-P6 plan](PROVENANCE_LENS_POST_P6_EXECPLAN.md) for the proposed sequence and acceptance gates. Earlier milestone decisions remain in their ExecPlans. See [the P6 review checklist](docs/reviews/P6_RELEASE_CANDIDATE.md) for candidate assembly. The trust list, the SDK and publication require separate review or approval.
 
     cargo fmt --all
     cargo clippy --workspace --all-targets -- -D warnings

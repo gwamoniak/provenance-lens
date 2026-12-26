@@ -39,7 +39,7 @@ N1/N2 development changes: incomplete watermark checks now remain `not_evaluated
 
 ## Status
 
-See [development status](development_status.md) and the [P0–P6 improvement plan](PROVENANCE_LENS_IMPROVEMENT_EXECPLAN.md). Version 0.3.0 is a review candidate, not a new published release. [P6 review checks](docs/reviews/P6_RELEASE_CANDIDATE.md) cover the artifacts, remaining sign-offs and manual acceptance.
+See [development status](development_status.md) and the [post-P6 plan](PROVENANCE_LENS_POST_P6_EXECPLAN.md). Version 0.3.0 is a review candidate, not a new published release. [P6 review checks](docs/reviews/P6_RELEASE_CANDIDATE.md) cover the artifacts, remaining sign-offs and manual acceptance.
 
 Use **Compare with downloaded file** to compare a current page result with one local file without retrieving the image again, or **Inspect or compare local files** to examine files offline. [The manual](docs/MANUAL.md#compare-a-page-preview-with-a-download) explains the unsigned receipt and redacted comparison. A verified credential may declare a watermark; that is not an independent detection. See the [Claude capability matrix](docs/CLAUDE_MARKS.md) for what has and hasn’t been tested.
 
