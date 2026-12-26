@@ -19,6 +19,18 @@ Two related honesty notes. First, this project has no implemented SynthID or Cla
 - **Tampered**: provenance data is present but fails validation. Treat this asset with suspicion.
   Includes: content modified after signing (hash mismatch), broken manifests, expired signing credentials — and also cryptographically valid signatures whose certificate does not chain to any of your trust anchors (unverifiable provenance is treated conservatively, not charitably).
 
+## Compare a page preview with a download
+
+1. Download the original if available. On the page, right-click the preview and verify its provenance, or activate its scan badge. A badge click performs a fresh check; use the retrieval time shown in the popup.
+2. Choose **Compare with downloaded file** on the completed result. Keep the source tab open. The inspector shows A, the retrieved HTTP(S) file or page-local image, not the displayed pixels. The link carries only a random session identifier. It cannot retrieve an old result after replacement or expiry.
+3. Choose or drop one local file for B (25 MiB maximum). No image is uploaded or fetched again. Compare byte identity first, then the findings for each file. A missing credential is different from an unavailable check. An untrusted signer and a content mismatch can both fail validation; read the C2PA detail.
+
+Different bytes do not establish that one file was derived from the other or that anyone edited the picture or stripped its credentials. For equal bytes with different reports, check the media hints and **Verification details**. If the recorded settings match, keep both reports open and note both times when investigating the discrepancy.
+
+**Preview redacted comparison** shows exactly what **Save redacted comparison** will save: an unsigned summary of byte and report equality, changed settings categories and the two C2PA statuses. No names, image addresses, claim text, session IDs, timestamps or hashes are included. B's separate full receipt includes its basename and may contain signed claims.
+
+**Clear files and results** leaves comparison mode and returns to local inspection. It does not erase the toolbar selection or previously saved files. A replaced or retired page observation also clears the comparison. If a link expires, check the image again or inspect local files directly. If access fails or a blob was revoked there is no completed page observation to compare.
+
 ## Local-file inspection, receipts, and comparison
 
 On the N3/N4 development candidate, build the bundled engine and load/reload the unpacked extension as described in the README. Open the toolbar popup and choose **Inspect or compare local files**. Use the labeled file picker or drop one or two files onto the drop area; each file is limited to 25 MiB. No site grant is needed. The same bundled C2PA verifier and production anchor bundle run locally, including when offline. File bytes are never uploaded, and SVG/HTML is not displayed or executed as a preview.

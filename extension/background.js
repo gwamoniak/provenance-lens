@@ -1,5 +1,6 @@
 // Chrome MV3 worker / Firefox event page: listeners register synchronously.
 import { loadVerifier } from "./lib/engine.js";
+import { sha256 } from "./lib/digest.js";
 import * as scanSupport from "./lib/scan_support.js";
 import { fetchPageBlob, isPageBlob, BLOB_FALLBACK } from "./lib/page_blob.js";
 
@@ -16,7 +17,7 @@ let policyChanging = false;
 let syncQueue = Promise.resolve();
 
 const service = { lib: scanSupport, limit: scanSupport.makeLimiter(2, 50), pending: scanSupport.makeInFlight() };
-async function examineUrl(srcUrl, signal, pageContext) {
+async function examineUrl(srcUrl, signal, pageContext, selected) {
   const blob = typeof srcUrl === "string" && srcUrl.startsWith("blob:");
   const entry = { srcUrl, at: new Date().toISOString(), evidenceScope: blob ? "page-local-blob" : "fetched-file" };
   try {
@@ -44,7 +45,16 @@ async function examineUrl(srcUrl, signal, pageContext) {
     entry.retrievedAt = fetched.retrievedAt;
     if (blob) entry.pageContext = { tabId: pageContext.tabId, frameId: 0, documentToken: fetched.pageContext.documentToken };
     entry.anchorsLoaded = true;
-    entry.report = mod.verify(fetched.bytes, fetched.mediaType);
+    const mime = fetched.mediaType || undefined;
+    if (selected) {
+      entry.asset = { byte_length: fetched.bytes.byteLength, sha256: await sha256(fetched.bytes),
+        mime_hint: { value: mime ?? null, source: !mime ? "none" : blob ? "blob-type" : "http-content-type" } };
+      if (signal?.aborted) throw signal.reason;
+      entry.engine = mod.identity;
+      entry.trust_anchors = mod.anchors;
+      entry.enabled_checks = mod.checks;
+    }
+    entry.report = mod.verify(fetched.bytes, mime);
   } catch (err) {
     entry.error = String(err?.message || err).replace(/(?:blob:)?https?:\/\/[^\s]+/gi, "[private address]");
     if (blob && !entry.pageContext) delete entry.srcUrl;
@@ -92,7 +102,7 @@ async function verifyImage(url, pageContext, tabId, order) {
   explicitJobs.add(job);
   const { signal } = job.controller;
   try {
-    const entry = await limit(() => examineUrl(url, signal, pageContext), signal)
+    const entry = await limit(() => examineUrl(url, signal, pageContext, true), signal)
       .catch((err) => ({ notFetched: true, error: String(err?.message || err) }));
     if (signal.aborted) return { notFetched: true, error: `Page changed. Image not examined. ${BLOB_FALLBACK}` };
     if (!await showEntry({ ...entry, tabId }, order, signal)) return { superseded: true };
@@ -210,11 +220,11 @@ async function scanRequest(message, sender, retryOrder) {
     await currentDocument(sender, message.token);
     if (order && order !== latestSelection) throw new Error("selection superseded");
     if (blob) return examineUrl(message.url, signal, { tabId: sender.tab.id, frameId: 0,
-      pageUrl: sender.url, scanToken: doc.token, documentToken: retryOrder ? message.documentToken : undefined });
+      pageUrl: sender.url, scanToken: doc.token, documentToken: retryOrder ? message.documentToken : undefined }, !!order);
     if (!await api.permissions.contains({ origins: [lib.sitePattern(message.url)] }))
       return { srcUrl: message.url, notFetched: true, needsHostAccess: true,
         error: `not examined — no access to ${new URL(message.url).host}` };
-    return examineUrl(message.url, signal);
+    return examineUrl(message.url, signal, undefined, !!order);
   }, signal)).catch((err) => ({ srcUrl: message.url, notFetched: true, error: String(err?.message || err) }));
   await currentDocument(sender, message.token);
   if (order) {

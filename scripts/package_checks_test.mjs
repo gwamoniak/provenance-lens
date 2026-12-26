@@ -1,7 +1,23 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { checkAnchors,checkSize } from "./package_checks.mjs";
+import { checkAnchors,checkSize,checkInventory,inventory,engineVersions } from "./package_checks.mjs";
+for (const kind of ["extension", "npm"]) {
+  const files = inventory(kind);
+  checkInventory(kind, [...files].reverse());
+  for (const extra of [".env", "pkg/.gitignore", "trust/test_ca.pem", "notes.txt", files[0]]) {
+    assert.throws(() => checkInventory(kind, [...files, extra]), /inventory/);
+  }
+  for (const file of ["LICENSE-MIT", "LICENSE-APACHE", "build-evidence.json"]) {
+    assert.throws(() => checkInventory(kind, files.filter(f => f !== file)), /inventory/);
+  }
+}
+const lock = readFileSync("Cargo.lock", "utf8");
+const versions = engineVersions(lock);
+assert.deepEqual(engineVersions(lock.replace(/\r?\n/g, "\r\n")), versions);
+assert.match(versions.c2pa, /^\d+\.\d+\.\d+$/);
+assert.throws(() => engineVersions(lock.replace('name = "c2pa"', 'name = "other"')));
+assert.throws(() => engineVersions(lock + "\n" + lock));
 const prod=readFileSync("extension/trust/anchors.pem","utf8"), test=readFileSync("crates/provenance-core/tests/vectors/test_ca.pem","utf8");
 assert.equal(checkAnchors(prod).reviewed_content,true);
 assert.throws(()=>checkAnchors("# conformance-public\n"+test));

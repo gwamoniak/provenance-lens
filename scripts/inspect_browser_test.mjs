@@ -50,6 +50,8 @@ try {
         assert.equal(receipts[0].asset.sha256, digest(fixture("valid_signed.jpg").buffer));
         assert.equal(receipts[0].engine.wasm_sha256, digest(readFileSync(resolve(pkg, "provenance_wasm_bg.wasm"))));
         assert.equal(receipts[0].trust_anchors.sha256, digest(readFileSync(isolatedTestRoot ? resolve(vectors, "test_ca.pem") : resolve(extension, "trust/anchors.pem"))));
+        const signedReceipt = receipts[0];
+        assert.match(await page.locator("#changes").textContent(), /Different bytes/);
         if (isolatedTestRoot) assert.match(await page.locator("#changes").textContent(), /present in A, absent in B/);
         if (isolatedTestRoot && type.name() === "chromium") await page.screenshot({ path: "target/n4-inspector-chromium.png", fullPage: true });
         receipts = await select(fixture("manifest_declares_watermark.jpg"));
@@ -92,14 +94,19 @@ try {
         });
         await page.waitForFunction(() => document.querySelector("#results h2")?.textContent.includes("text.txt"));
         assert.match(await page.locator("#results ul").textContent(), /not evaluated/);
+        assert.match(await page.locator("#results ul").textContent(), /check unavailable/);
+        receipts = await select(fixture("content_tampered.jpg"));
+        assert.match(await page.locator("#results ul").textContent(), /mismatch/i);
         // Clearing while a file read is pending must not resurrect its result.
-        await page.evaluate(() => {
+        const delayRead = () => page.evaluate(() => {
+          delete globalThis.finishRead;
           const original = Blob.prototype.arrayBuffer;
           Blob.prototype.arrayBuffer = function () {
             Blob.prototype.arrayBuffer = original;
             return new Promise((done) => { globalThis.finishRead = () => original.call(this).then(done); });
           };
         });
+        await delayRead();
         await page.locator("#files").setInputFiles(fixture("plain.jpg"));
         await page.waitForFunction(() => typeof globalThis.finishRead === "function");
         await page.getByRole("button", { name: "Clear files and results" }).focus();
@@ -107,6 +114,69 @@ try {
         await page.evaluate(async () => { await globalThis.finishRead(); await new Promise((done) => setTimeout(done, 50)); });
         assert.equal(await page.locator("#results article").count(), 0);
         assert.deepEqual(requests, [], "inspection/export must work offline without network requests");
+        // Only session storage is simulated here. Both reports use the actual verifier.
+        const observationId = crypto.randomUUID();
+        const web = { observationId, asset: { ...signedReceipt.asset, name: undefined },
+          engine: signedReceipt.engine, trust_anchors: signedReceipt.trust_anchors,
+          enabled_checks: signedReceipt.enabled_checks, report: signedReceipt.report,
+          evidenceScope: "fetched-file", retrievedAt: signedReceipt.examined_at,
+          srcUrl: "https://private.example/?key=secret" };
+        await page.addInitScript(entry => {
+          globalThis.browser = { storage: {
+            session: { get: async () => ({ lastResult: entry }) },
+            onChanged: { addListener: fn => { globalThis.replaceSelection = () =>
+              fn({ lastResult: { newValue: { observationId: "replacement" } } }, "session"); } },
+          } };
+        }, web);
+        const openComparison = async id => {
+          await context.setOffline(false);
+          await page.goto("about:blank");
+          await page.goto(`${origin}/inspect/inspect.html#${id}`);
+          await page.waitForFunction(() => /Ready\.|expired/.test(document.querySelector("#status").textContent));
+          await context.setOffline(true);
+          requests.length = 0;
+        };
+        await openComparison(observationId);
+        assert.equal(await page.locator("#files").evaluate(input => input.multiple), false);
+        assert.match(await page.locator("#results h2").textContent(), /Fetched image/);
+        await page.setViewportSize({ width: 520, height: 720 });
+        await page.evaluate(() => { document.documentElement.style.zoom = "200%"; });
+        const hostile = { ...fixture("stripped.jpg"), name: "<img onerror=alert(1)>secret.jpg" };
+        await select(hostile);
+        assert.equal(await page.locator("#results img").count(), 0);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        const changes = await page.locator("#changes").textContent();
+        assert.match(changes, /Different bytes/);
+        assert.match(changes, isolatedTestRoot ? /present in A, absent in B/ : /fails validation/);
+        assert.doesNotMatch(await page.locator("body").textContent(), /private\.example/);
+        await page.locator("#export summary").focus();
+        await page.keyboard.press("Enter");
+        const preview = await page.locator("#preview").innerText();
+        assert.deepEqual(JSON.parse(preview).c2pa, { A: isolatedTestRoot ? "proof" : "tamper_evidence", B: "no_signal" });
+        for (const secret of ["secret", "private", observationId, web.retrievedAt, web.asset.sha256, web.engine.wasm_sha256]) {
+          assert.ok(!preview.includes(secret));
+        }
+        const exported = page.waitForEvent("download");
+        await page.locator("#save-comparison").focus();
+        await page.keyboard.press("Enter");
+        assert.equal(readFileSync(await (await exported).path(), "utf8"), preview);
+        assert.deepEqual(requests, []);
+        for (const replace of [true, false]) {
+          if (!replace) await openComparison(observationId);
+          await delayRead();
+          await page.locator("#files").setInputFiles(fixture("plain.jpg"));
+          await page.waitForFunction(() => typeof globalThis.finishRead === "function");
+          if (replace) await page.evaluate(() => globalThis.replaceSelection());
+          else await page.locator("#clear").click();
+          await page.evaluate(async () => { await globalThis.finishRead(); await new Promise(done => setTimeout(done, 50)); });
+          assert.equal(await page.locator("#results article").count(), 0);
+          assert.equal(await page.locator("#preview").textContent(), "");
+          assert.equal(await page.locator("#files").evaluate(input => input.multiple), true);
+          assert.deepEqual(requests, []);
+        }
+        await openComparison(crypto.randomUUID());
+        assert.match(await page.locator("#status").textContent(), /expired/);
+        assert.equal(await page.locator("#results article").count(), 0);
         assert.deepEqual(errors, []);
         await context.close();
       }

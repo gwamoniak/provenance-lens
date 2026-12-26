@@ -1,5 +1,10 @@
 :root { font: 16px/1.5 system-ui, sans-serif; color: #172536; background: #f4f6f8; }
 main { max-width: 1200px; margin: auto; padding: 2rem; }
+main, li { overflow-wrap: anywhere; }
+input, button { max-width: 100%; box-sizing: border-box; }
+#comparison { background: white; border-left: .3rem solid #315573; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+#comparison h2 { margin: 0; font-size: 1.2rem; }
+#changes li:first-child { font-weight: 600; }
 h1 { margin-bottom: .5rem; }
 button, input { font: inherit; }
 button, input[type=file] { margin: .5rem 0; padding: .5rem; }
@@ -12,4 +17,6 @@ article { background: white; border: 1px solid #ccd3da; border-radius: .5rem; pa
 .verified { color: #216227; } .indicated { color: #725300; } .inconclusive { color: #535b63; } .tampered, .error { color: #a32121; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; max-height: 24rem; overflow: auto; padding: .7rem; background: #f4f6f8; }
 summary { cursor: pointer; font-weight: 600; }
+details code { display: block; white-space: pre-wrap; font-size: .8rem; }
 [hidden] { display: none !important; }
+@media (max-width: 600px) { main { padding: .5rem; } article { padding: .8rem; } }

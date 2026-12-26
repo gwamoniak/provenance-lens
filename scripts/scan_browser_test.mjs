@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fetchBytes, pillSpec } from "../extension/lib/scan_support.js";
+const extension = pathToFileURL(resolve(process.argv[3] || "extension") + "/");
+const { fetchBytes, pillSpec } = await import(new URL("lib/scan_support.js", extension));
 const { chromium, firefox } = createRequire(import.meta.url)("playwright");
 const pkg = pathToFileURL(resolve(process.argv[2] || "target/n1-n2-wasm") + "/");
 const engine = await import(new URL("provenance_wasm.js", pkg));
@@ -17,7 +18,7 @@ const vectors = new URL("../crates/provenance-core/tests/vectors/", import.meta.
 const ca = readFileSync(new URL("test_ca.pem", vectors), "utf8");
 const signed = readFileSync(new URL("valid_signed.png", vectors));
 const unsigned = readFileSync(new URL("stripped.png", vectors));
-const content = readFileSync(new URL("../extension/content/scan.js", import.meta.url), "utf8");
+const content = readFileSync(new URL("content/scan.js", extension), "utf8");
 let sameUrlSigned = true;
 const server = createServer((req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;

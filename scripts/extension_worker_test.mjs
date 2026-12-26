@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { resolve, join, relative, sep } from "node:path";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -15,6 +16,7 @@ cpSync(source, extension, { recursive: true, filter: (path) => relative(source, 
 cpSync(pkg, join(extension, "pkg"), { recursive: true });
 const image = readFileSync("crates/provenance-core/tests/vectors/stripped.png");
 const signed = readFileSync("crates/provenance-core/tests/vectors/valid_signed.png");
+const jpeg = readFileSync("crates/provenance-core/tests/vectors/valid_signed.jpg");
 let networkReads = 0;
 let releaseSlow;
 const server = createServer((req, res) => {
@@ -25,6 +27,8 @@ const server = createServer((req, res) => {
   if (req.url === "/") {
     res.writeHead(200, { "content-type": "text/html" });
     res.end('<!doctype html><img src="/plain.png" width="128" height="128" alt="test image">');
+  } else if (req.url.startsWith("/signed.jpg")) {
+    res.writeHead(200, { "content-type": "image/jpeg; charset=binary" }); res.end(jpeg);
   } else if (req.url === "/slow.png") {
     releaseSlow = () => { res.writeHead(200, { "content-type": "image/png" }); res.end(signed); };
   } else { res.writeHead(200, { "content-type": "image/png" }); res.end(req.url === "/signed.png" ? signed : image); }
@@ -125,7 +129,7 @@ try {
   assert.equal(untrusted.report.credentials, undefined);
   const makeBlob = async (path = "/plain.png", oversize = false) => page.evaluate(async ({ path, oversize }) => {
     const bytes = oversize ? new Uint8Array(25 * 1024 * 1024 + 1) : await (await fetch(path)).arrayBuffer();
-    const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+    const url = URL.createObjectURL(new Blob([bytes], { type: path.endsWith(".jpg") ? "image/jpeg" : "image/png" }));
     document.querySelector("img").src = url;
     return url;
   }, { path, oversize });
@@ -147,6 +151,8 @@ try {
   const revoked = await verify((await last()).observationId);
   assert.equal(revoked.notFetched, true); assert.equal(revoked.report, undefined);
   assert.match(revoked.error, /Download the original image/);
+  assert.equal(await evaluate('getComputedStyle(document.getElementById("grant-image-host")).display'), "none");
+  assert.equal(await evaluate('document.getElementById("compare").hasAttribute("href")'), false);
   const oversized = await makeBlob("/plain.png", true);
   assert.match((await verify(await selectImage(oversized))).error, /25 MiB/);
   const recovery = await makeBlob();
@@ -181,6 +187,51 @@ try {
   assert.equal(restarted.report?.verdict, "inconclusive");
   assert.ok(restarted.retrievedAt);
   assert.notEqual(restarted.retrievedAt, result.retrievedAt, "restart must fetch and examine again");
+  // Use the popup link last: the new foreground tab dismisses the toolbar popup.
+  const http = await verify(await selectImage(new URL("/signed.jpg?private=hidden", pageUrl).href));
+  if (process.argv[3]) {
+    const metadata = JSON.parse(readFileSync(join(extension, "build-evidence.json")));
+    assert.equal(http.engine.wasm_sha256, metadata.wasm.sha256);
+    assert.equal(http.engine.c2pa_version, metadata.engine.c2pa);
+    assert.equal(http.trust_anchors.sha256, metadata.anchors.sha256);
+    assert.equal(metadata.anchors.reviewed_content, true);
+  }
+  assert.equal(http.asset.sha256, createHash("sha256").update(jpeg).digest("hex"));
+  assert.deepEqual(http.asset.mime_hint, { value: "image/jpeg", source: "http-content-type" });
+  const jpegUrl = await makeBlob("/signed.jpg");
+  const blob = await verify(await selectImage(jpegUrl));
+  assert.equal(blob.asset.sha256, http.asset.sha256);
+  assert.equal(blob.asset.mime_hint.source, "blob-type");
+  assert.deepEqual(blob.report, http.report);
+  const selected = await last();
+  const link = await evaluate('document.getElementById("compare").href');
+  assert.equal(link, base + "/inspect/inspect.html#" + selected.observationId);
+  const beforeCompare = networkReads;
+  const opened = context.waitForEvent("page", { timeout: 10_000 });
+  await evaluate('setTimeout(() => document.getElementById("compare").click(), 50); true');
+  const inspector = await opened;
+  inspector.setDefaultTimeout(10_000);
+  await inspector.waitForURL(link);
+  await inspector.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Ready."));
+  await context.setOffline(true);
+  assert.match(await inspector.locator("#results").innerText(), /Page-local preview/);
+  assert.ok(!(await inspector.locator("body").textContent()).includes(jpegUrl));
+  await inspector.locator("#files").setInputFiles({ name: "original.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  await inspector.locator("#comparison").waitFor();
+  assert.match(await inspector.locator("#changes").textContent(), /Same bytes/);
+  const receipt = JSON.parse(await inspector.locator("#results pre").textContent());
+  assert.equal(receipt.asset.sha256, http.asset.sha256);
+  assert.deepEqual(receipt.report, http.report);
+  assert.deepEqual(receipt.engine, http.engine);
+  assert.deepEqual(receipt.trust_anchors, http.trust_anchors);
+  assert.equal(JSON.parse(await inspector.locator("#preview").textContent()).same_report, true);
+  assert.equal(networkReads, beforeCompare, "comparison must never refetch A");
+  await inspector.evaluate(() => chrome.storage.session.remove("lastResult"));
+  await inspector.waitForFunction(() => document.querySelector("#status").textContent.includes("expired"));
+  assert.equal(await inspector.locator("#results article").count(), 0);
+  assert.equal(await inspector.locator("#preview").textContent(), "");
+  assert.equal(new URL(inspector.url()).hash, "");
+  console.log("Installed comparison: HTTP, page-local and local JPEG match; expiry cleared both observations.");
   console.log(`${context.browser().version()}: installed extension, blob exact-report parity/no-network/revocation/bounds/document binding, scan consent gate and worker restart passed`);
 } finally {
   await context?.close();

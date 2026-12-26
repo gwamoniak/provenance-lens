@@ -31,6 +31,9 @@ assert.equal(rows.length, 12);
 const output = join(out, "offline-lab");
 mkdirSync(output);
 mkdirSync(join(output, "samples"));
+copyFileSync(join(vectors, "manifest.tsv"), join(output, "samples", "manifest.tsv"));
+copyFileSync("scripts/serve_testpage.mjs", join(output, "serve_testpage.mjs"));
+copyFileSync("docs/P4_TESTING.md", join(output, "P4_TESTING.md"));
 const cases = rows.map(row => {
   const [name, expected] = row.split("\t");
   assert.match(name, /^[a-z_]+\.(jpg|svg|png)$/);

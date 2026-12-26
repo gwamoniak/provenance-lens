@@ -6,7 +6,7 @@
 
 // Firefox's chrome.* is callback-style; promise-style APIs live on
 // browser.*. Chrome defines only chrome.* (promise-capable in MV3).
-import { credentialLines, appendLines } from "../lib/report_view.js";
+import { credentialLines, findingLines, appendLines, canCompare } from "../lib/report_view.js";
 const api = typeof browser !== "undefined" ? browser : chrome;
 
 const TIER_CLASSES = ["verified", "indicated", "inconclusive", "tampered"];
@@ -28,6 +28,10 @@ function render(entry) {
   const error = document.getElementById("error");
   report.hidden = true;
   error.hidden = true;
+  const compare = document.getElementById("compare");
+  compare.hidden = !canCompare(entry);
+  if (compare.hidden) compare.removeAttribute("href");
+  else compare.href = "../inspect/inspect.html#" + entry.observationId;
   const grantButton = document.getElementById("grant-image-host");
   grantButton.hidden = true;
   grantButton.onclick = null;
@@ -50,13 +54,7 @@ function render(entry) {
     }
     const list = document.getElementById("report-findings");
     list.textContent = "";
-    for (const finding of entry.report.findings || []) {
-      const item = document.createElement("li");
-      item.textContent = finding.detail
-        ? `${finding.layer}: ${finding.status.replaceAll("_", " ")} — ${finding.detail}`
-        : `${finding.layer}: ${finding.status.replaceAll("_", " ")}`;
-      list.appendChild(item);
-    }
+    appendLines(list, findingLines(entry.report));
     // Credential claims: present in the engine JSON only for Verified.
     // Descriptive lines of what the credential itself states — the
     // source_type_note phrase comes verbatim from the engine.

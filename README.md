@@ -39,6 +39,8 @@ N1/N2 development changes: incomplete watermark checks now remain `not_evaluated
 
 ## Status
 
+P3 development branch: **Compare with downloaded file** pairs the current page result with one local file without retrieving the image again. Byte identity, credential findings and verifier settings are separate. See the [walkthrough](docs/MANUAL.md#compare-a-page-preview-with-a-download).
+
 N3/N4 development candidate: Verified credentials can expose signed watermark declarations, explicitly distinguished from detection. Open **Inspect or compare local files** in the extension popup to examine one or two files offline and preview/download unsigned JSON evidence receipts. No upload, preview execution, extra permissions, or receipt-import trust is introduced. See the [Claude capability matrix](docs/CLAUDE_MARKS.md), [manual](docs/MANUAL.md), and [review evidence](docs/reviews/N3_N4_REVIEW.md). The candidate corpus has twelve coherent JPEG/PNG/SVG vectors; main and published packages have not been updated.
 
 The Layer-1 wedge shipped and has since been hardened and extended: real C2PA validation against the official conformance trust list (shipped as an updatable data file, refreshed by a monthly review PR), an eleven-vector self-verifying test corpus (JPEG + PNG + SVG) exercised natively and through the WASM boundary, cert-policy pinning tests, SVG-aware fuzzing, and CI on every push. The approved C2PA 0.90.13 and generic SVG work is merged into local main. A credential that fails validation can produce Tampered; a credential stripped completely leaves no C2PA signal and is Inconclusive. Comparing a known original with a re-saved copy can show that loss. The watermark layer became real on 2026-07-31 (roadmap W1): the Stable Diffusion invisible-watermark decoder, transcribed from the open reference implementation and tested against vectors that implementation generated. Detectors without a public spec, and the registry layer, stay gated; where a layer cannot run it honestly reports itself as not evaluated. The development sequence lives in `PROVENANCE_LENS_NEXT_EXECPLAN.md`, with detailed Claude, SynthID, registry, and historical wedge decisions in their respective ExecPlans.
@@ -50,6 +52,8 @@ Ecosystem context: the EU AI Act's Article 50 transparency obligations apply fro
 ### Offline testing lab
 
 Download **offline-lab-<commit>** from a successful GitHub Actions **ci** run, extract it, and open **START.html**. Click **Run 24 checks**. No Internet, installation or personal images are needed. This tests the packaged verifier, not your installed extension. Use `READ-ME.txt` for the separate right-click and preview exercises.
+
+For the [P4 Mac and Windows installation, comparison and rollback checks](docs/P4_TESTING.md), use **development-extension-<commit>** from a successful P4 branch push. It includes the tested ZIP, its matching evidence and a portable local fixture site. This is a review build only. Maintainers: [candidate test prerequisites](scripts/offline-lab/TEST-DESIGN.md) include Playwright and a test-only TypeScript compiler.
 
 CI checks the native CLI and both packaged engines on pushes (including tags), pull requests and manual runs. Candidate packaging requires Chromium and Firefox via Playwright. See the [lab design and setup](scripts/offline-lab/TEST-DESIGN.md) for reproduction, release checks and limits.
 

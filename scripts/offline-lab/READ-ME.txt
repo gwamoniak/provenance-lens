@@ -34,7 +34,9 @@ PROVENANCE LENS  /  OFFLINE TEST CARD
    the local test site, then press Ctrl+C in the terminal when finished.
    This simulates the transport used by a preview, not Gemini itself.
 
-4. Record results for each computer, especially Windows and macOS:
+4. For installed tests and Mac rollback, open P4_TESTING.md. Stop serve.mjs
+   before starting node serve_testpage.mjs (same port, different site).
+   Record results for each computer, especially Windows and macOS:
 
    OS / browser version:
    Engine score / 24:
