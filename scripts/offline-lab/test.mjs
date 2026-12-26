@@ -13,6 +13,17 @@ const dir = join(out, "offline-lab");
 const meta = JSON.parse(read(join(out, "artifact-evidence.json")));
 const vectors = "crates/provenance-core/tests/vectors";
 const rows = read(join(vectors, "manifest.tsv"), "utf8").trim().split(/\r?\n/).slice(1);
+assert.deepEqual(read(join(dir, "samples", "manifest.tsv")), read(join(vectors, "manifest.tsv")));
+assert.deepEqual(read(join(dir, "P4_TESTING.md")), read("docs/P4_TESTING.md"));
+const { fixtureServer } = await import(pathToFileURL(join(dir, "serve_testpage.mjs")));
+const fixture = fixtureServer(0);
+try {
+  await once(fixture, "listening");
+  const base = "http://127.0.0.1:" + fixture.address().port;
+  assert.deepEqual(Buffer.from(await (await fetch(base + "/valid_signed.jpg")).arrayBuffer()), read(join(vectors, "valid_signed.jpg")));
+  assert.equal((await fetch(base + "/test_ca.pem")).status, 404);
+  assert.match(await (await fetch(base + "/load")).text(), /60 delayed checks/);
+} finally { fixture.closeAllConnections(); fixture.close(); }
 const expected = rows.flatMap(row => {
   const [file, verdict] = row.split("\t");
   const bytes = read(join(vectors, file));

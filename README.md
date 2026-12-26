@@ -53,6 +53,8 @@ Ecosystem context: the EU AI Act's Article 50 transparency obligations apply fro
 
 Download **offline-lab-<commit>** from a successful GitHub Actions **ci** run, extract it, and open **START.html**. Click **Run 24 checks**. No Internet, installation or personal images are needed. This tests the packaged verifier, not your installed extension. Use `READ-ME.txt` for the separate right-click and preview exercises.
 
+For the [P4 Mac and Windows installation, comparison and rollback checks](docs/P4_TESTING.md), use **development-extension-<commit>** from a successful P4 branch push. It includes the tested ZIP, its matching evidence and a portable local fixture site. This is a review build only. Maintainers: [candidate test prerequisites](scripts/offline-lab/TEST-DESIGN.md) include Playwright and a test-only TypeScript compiler.
+
 CI checks the native CLI and both packaged engines on pushes (including tags), pull requests and manual runs. Candidate packaging requires Chromium and Firefox via Playwright. See the [lab design and setup](scripts/offline-lab/TEST-DESIGN.md) for reproduction, release checks and limits.
 
 ### Packaging

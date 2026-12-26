@@ -7,6 +7,7 @@ Goal: distinguish verification errors, expected changes in trust or file bytes, 
 The downloaded lab is self-contained. Open START.html, not the source template. For a build from source, prepare Rust, wasm-pack, Node 24 and the locked dependencies as described in the repository README. Use the same Playwright version as CI. Install the browsers once while online (on Linux add `--with-deps` if needed):
 
     npm install --prefix target/browser-tests --no-save playwright@1.62.1
+    npm install --prefix target/p4-tools --ignore-scripts --no-save typescript@5.9.3
     node target/browser-tests/node_modules/playwright/cli.js install chromium firefox
 
 Set `NODE_PATH` in the same terminal: `export NODE_PATH="$PWD/target/browser-tests/node_modules"` (Mac/Linux) or `$env:NODE_PATH="$PWD/target/browser-tests/node_modules"` (PowerShell). Stop any manual lab server on port 8917. From a clean committed checkout:

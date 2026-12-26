@@ -23,7 +23,8 @@ This plan follows [the N0–N6 plan](PROVENANCE_LENS_NEXT_EXECPLAN.md). Keep [th
 - [x] 2026-12-26 — P2 implementation: repaired maintenance, exercised both parser targets locally and prepared independent trust and SDK reviews. The validation branch adds read-only live checks and exercises the scheduled audit/fuzz job on push.
 - [x] 2026-12-26 — P3 implemented and tested locally on `codex/p3-preview-comparison`. Compare a completed page check with a local download, inspect the evidence and optionally save a redacted summary. Manual assistive-technology and live site checks remain.
 - [x] 2026-12-26 — Offline lab source, native checks and automatic browser gates for both packaged engines added locally. See [reproduction and release procedure](scripts/offline-lab/TEST-DESIGN.md). GitHub execution pending.
-- [ ] P4 — Test the packaged extension through actual browser actions, including Mac installation.
+- [x] 2026-12-26 — P4 implementation and local automated rehearsal on `codex/p4-installed-package`. [Portable test card](docs/P4_TESTING.md) and [measurements](docs/reviews/P4_INSTALLED_PACKAGE.md).
+- [ ] P4 acceptance — clean branch CI artifact, real native menu, grants, browser restart and rollback on Windows Brave, macOS Brave/Chrome and installed Firefox. Live Gemini remains a private opt-in exercise.
 - [ ] P5 — Make detector measurements traceable and keep registry/vendor work evidence-gated.
 - [ ] P6 — Reconcile documentation and produce a reviewable distribution candidate.
 
@@ -41,6 +42,8 @@ The browser worker in `extension/background.js` receives menu clicks and message
 
 
 ## Surprises & Discoveries
+
+The P3 archive contained an incidental `pkg/.gitignore` from recursive copying. A negative inventory assertion reproduced this. P4 stages an explicit runtime list and checks every extracted file and digest. The old fixture also predicted Verified for an untrusted synthetic signer. The portable page now shows production and isolated test trust separately.
 
 P3 regression tests initially reproduced two gaps: a text file named `svg` received an SVG hint and the selected page result lacked the byte count needed to compare files. A real dotted suffix or explicit SVG type now supplies the hint. Only explicit selections and detail requests collect comparison metadata.
 
@@ -208,13 +211,15 @@ Use the extension command's printed extracted folder in place of `EXTRACTED`. Us
     node scripts/wasm_smoke.mjs EXTRACTED/pkg
     node scripts/wasm_smoke.mjs NPM_PACKAGE
     npm install --prefix target/browser-tests --no-save playwright@1.62.1
+    npm install --prefix target/p4-tools --ignore-scripts --no-save typescript@5.9.3
     node target/browser-tests/node_modules/playwright/cli.js install chromium firefox
 
 Set the Playwright module path in the current shell. Use `$env:NODE_PATH = (Resolve-Path target/browser-tests/node_modules).Path` in PowerShell or `export NODE_PATH="$PWD/target/browser-tests/node_modules"` on Mac or Linux. Run the following separately. For Brave, repeat the worker test with `PROVENANCE_TEST_BROWSER` set to the Brave executable. On Mac the usual executable is `/Applications/Brave Browser.app/Contents/MacOS/Brave Browser`.
 
     node scripts/extension_worker_test.mjs EXTRACTED/pkg EXTRACTED
     node scripts/inspect_browser_test.mjs EXTRACTED/pkg EXTRACTED
-    node scripts/scan_browser_test.mjs EXTRACTED/pkg
+    node scripts/scan_browser_test.mjs EXTRACTED/pkg EXTRACTED
+    node scripts/fixture_browser_test.mjs EXTRACTED
     node scripts/serve_testpage.mjs
 
 The last command starts the local fixture site at `http://localhost:8917`. For manual acceptance open `brave://extensions` or `chrome://extensions`, enable Developer mode, select Load unpacked and select the permanent extracted folder containing `manifest.json` and `pkg/`. For Firefox use `about:debugging`, This Firefox, Load Temporary Add-on and select the manifest. Disable duplicate test copies in the isolated test profile. Stop the fixture site with Ctrl+C. Keep the production trust file unchanged.
@@ -281,6 +286,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 ## Decision Log
 
+- 2026-12-26, P4. Install TypeScript 5.9.3 only under ignored test tooling to check the actual installed declarations under strict NodeNext resolution. No runtime dependency. A successful push of the named P4 branch can provide a development handoff containing the exact tested candidate, evidence and portable lab. No distribution on PRs, no store publication, no change to the SDK, production trust or browser permissions. Defer any worker redesign pending installed measurements.
+
 - 2026-12-26, P3. Reuse the local inspector and reference the current session result by opaque ID only. Recheck it after reading B and discard both panels on replacement. Never refetch A or persist a history. Compare the effective media hint separately from its source. Preserve the unsigned v1 receipt; a distinct opt-in comparison export includes only fixed categories and equality flags. No new permission, dependency, SDK, trust or verdict change.
 
 - 2026-12-26, P2 acceptance. Only a push to `codex/p2-validation` opts into the extra read-only preview and audit/fuzz jobs. No push of the independent SDK or trust reviews, merge, or approval is implied.
@@ -296,6 +303,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 
 ## Outcomes & Retrospective
+
+P4 development rehearsal: extracted Brave and Chromium workers, Chromium/Firefox inspector and page tests, two-tab overflow/abort/recovery, isolated JS/TypeScript consumer and both offline labs passed. The portable fixture test reads the shipped samples. Workflow syntax passed actionlint. Native menu and permission paths, full browser restarts, Mac installation and live Gemini are not covered by these automated results.
 
 P3: Installed development ZIP tests in Brave and Chromium matched HTTP, page-local blob and local JPEG reports and digests, with no image refetch. Chromium and Firefox inspector tests exercised isolated test trust versus production, stale selections, delayed reads, keyboard export, 200% CSS zoom and offline operation. All 12 WASM vectors passed. The extension offline lab passed 24/24 in each of Chromium and Firefox, including downloads and loopback preview. Installed tests seed the menu selection; they do not establish native menu behavior, live Gemini behavior or screen-reader usability. See the [manual](docs/MANUAL.md) for the comparison flow.
 

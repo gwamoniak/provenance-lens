@@ -130,12 +130,24 @@ assert.equal(session.data.lastResult.engine.wasm_sha256, "engine");
 assert.equal(session.data.lastResult.trust_anchors.sha256, "anchors");
 hold = true;
 const before = fetches;
-const pending = [verify("https://cdn.example/slow-a"), verify("https://cdn.example/slow-b"), verify("https://cdn.example/queued")];
-for (let i = 0; i < 100 && fetches < before + 2; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+// A single budget across two tabs. Keep both active reads blocked until revocation.
+const second = { ...sender, tab: { ...otherTab, url: tab.url }, documentId: "doc-2" };
+const previousUrl = otherTab.url;
+otherTab.url = tab.url;
+assert.equal((await send({ type: "pl-scan-start", token: "second" }, second)).enabled, true);
+const overflow = [];
+const pending = Array.from({ length: 60 }, (_, i) =>
+  send({ type: "pl-verify", url: "https://cdn.example/slow-" + i, generation: i,
+    token: i % 2 ? "second" : "token-1" }, i % 2 ? second : sender)
+    .then(result => { if (!result.stopped) overflow.push(result); return result; }));
+for (let i = 0; i < 100 && overflow.length < 8; i++) await new Promise((resolve) => setTimeout(resolve, 5));
 assert.equal(fetches, before + 2);
+assert.equal(overflow.length, 8, "2 running + 50 queued; eight requests must be refused");
+assert.ok(overflow.every(r => r.pill.kind === "not-examined" && /queue is full/.test(r.pill.title)));
 grants.delete("https://page.example/*");
 await api.permissions.onRemoved.fire();
-assert.ok((await Promise.all(pending)).every((result) => result.stopped));
+assert.equal((await Promise.all(pending)).filter(r => r.stopped).length, 52);
+otherTab.url = previousUrl;
 assert.equal(aborted, 2);
 assert.equal(fetches, before + 2, "revoked queued work never fetches");
 assert.equal(session.data.lastResult, undefined);

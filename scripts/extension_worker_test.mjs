@@ -189,6 +189,13 @@ try {
   assert.notEqual(restarted.retrievedAt, result.retrievedAt, "restart must fetch and examine again");
   // Use the popup link last: the new foreground tab dismisses the toolbar popup.
   const http = await verify(await selectImage(new URL("/signed.jpg?private=hidden", pageUrl).href));
+  if (process.argv[3]) {
+    const metadata = JSON.parse(readFileSync(join(extension, "build-evidence.json")));
+    assert.equal(http.engine.wasm_sha256, metadata.wasm.sha256);
+    assert.equal(http.engine.c2pa_version, metadata.engine.c2pa);
+    assert.equal(http.trust_anchors.sha256, metadata.anchors.sha256);
+    assert.equal(metadata.anchors.reviewed_content, true);
+  }
   assert.equal(http.asset.sha256, createHash("sha256").update(jpeg).digest("hex"));
   assert.deepEqual(http.asset.mime_hint, { value: "image/jpeg", source: "http-content-type" });
   const jpegUrl = await makeBlob("/signed.jpg");
