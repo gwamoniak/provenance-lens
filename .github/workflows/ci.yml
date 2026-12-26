@@ -40,6 +40,10 @@ jobs:
         run: cargo test --workspace --locked
       - name: Core without default features
         run: cargo test -p provenance-core --no-default-features --locked
+      - name: Offline lab — native verdicts and exit codes
+        run: |
+          cargo build --locked --offline -p provenance-cli
+          node scripts/offline-lab/cli-check.mjs target/debug/lens
       - name: Independent local registry verifier
         run: |
           cargo build -p provenance-log --bin plog --locked
@@ -71,6 +75,34 @@ jobs:
           NODE_PATH="$PWD/target/browser-tests/node_modules" node scripts/scan_browser_test.mjs target/ci-wasm
           NODE_PATH="$PWD/target/browser-tests/node_modules" node scripts/inspect_browser_test.mjs target/ci-wasm
           NODE_PATH="$PWD/target/browser-tests/node_modules" node scripts/extension_worker_test.mjs target/ci-wasm
+      # push includes tags. Run before making either candidate available.
+      - name: Offline lab — packaged extension and npm in Chromium and Firefox
+        run: |
+          export NODE_PATH="$PWD/target/browser-tests/node_modules"
+          node scripts/package.mjs extension
+          node scripts/package.mjs npm
+          cp -R dist/candidate-extension-*/offline-lab target/portable-lab
+      - name: Portable offline lab (extension engine)
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-lab-${{ github.sha }}
+          path: target/portable-lab/
+          if-no-files-found: error
+      - name: Retain package evidence and browser results
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-lab-evidence-${{ github.sha }}
+          path: dist/candidate-*/*.json
+          if-no-files-found: error
+      - name: Tested release candidates (tag pushes only, no publication)
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-candidates-${{ github.sha }}
+          path: |
+            dist/candidate-extension-*/*.zip
+            dist/candidate-npm-*/*.tgz
+          if-no-files-found: error
 
   model-test:
     if: github.event_name == 'workflow_dispatch' && inputs.bzh_model_url != ''

@@ -5,7 +5,8 @@ import { resolve,join,dirname,relative,sep } from "node:path";
 import { execFileSync,spawnSync } from "node:child_process";
 import { checkAnchors,checkSize,sha256 } from "./package_checks.mjs";
 const [kind,...flags]=process.argv.slice(2), development=flags.includes("--development");
-assert.ok(["extension","npm"].includes(kind) && flags.every(f=>f==="--development"),"usage: node scripts/package.mjs extension|npm [--development]");
+assert.ok(["extension","npm"].includes(kind) && flags.every(f=>["--development","--offline-lab"].includes(f)),"usage: node scripts/package.mjs extension|npm [--development] [--offline-lab]");
+const offlineLab=!development || flags.includes("--offline-lab");
 const root=resolve("."), win=process.platform==="win32";
 const run=(cmd,args=[],cwd=root)=>execFileSync(cmd,args,{cwd,encoding:"utf8",stdio:["ignore","pipe","inherit"]}).trim();
 const node=(script,...args)=>console.log(run(process.execPath,[script,...args]));
@@ -44,7 +45,9 @@ const evidence={format_version:1,kind,version,development,source_commit:commit,s
 writeFileSync(join(bundle,"build-evidence.json"),JSON.stringify(evidence,null,2)+"\n");
 const required=kind==="extension"?["manifest.json","background.js","background.html","content/scan.js","lib/scan_support.js","lib/page_blob.js","lib/digest.js","lib/engine.js","lib/report_view.js","popup/popup.html","popup/popup.js","popup/popup.css","inspect/inspect.html","inspect/inspect.js","inspect/inspect.css","inspect/evidence.js","trust/anchors.pem","pkg/provenance_wasm.js","pkg/provenance_wasm_bg.wasm"]:["package.json","provenance_wasm.js","provenance_wasm_bg.wasm","provenance_wasm.d.ts","provenance_wasm_bg.wasm.d.ts"];
 for(const file of [...required,"LICENSE-MIT","LICENSE-APACHE","build-evidence.json"]) assert.ok(existsSync(join(bundle,file)),`missing ${file}`);
-const out=mkdtempSync(join(root,"dist",`${development?"development-":"candidate-"}${kind}-${version}-${commit.slice(0,8)}-`));
+// A failed candidate (including a failed browser run) stays under target, never dist.
+const out=join(stage,"output");
+mkdirSync(out);
 let archive, extracted=join(stage,"extracted"); mkdirSync(extracted);
 if(kind==="extension") {
   archive=join(out,`provenance-lens-${version}.zip`);
@@ -65,4 +68,12 @@ if(kind==="extension") assert.deepEqual(contents,hashes(bundle),"extension archi
 else for(const file of Object.keys(contents)) assert.equal(contents[file],sha256(readFileSync(join(bundle,file))),`npm archive changed ${file}`);
 node("scripts/wasm_smoke.mjs",kind==="extension"?join(extracted,"pkg"):extracted);
 writeFileSync(join(out,"artifact-evidence.json"),JSON.stringify({...evidence,artifact:{file:relative(out,archive),bytes:readFileSync(archive).length,sha256:sha256(readFileSync(archive))},contents},null,2)+"\n");
-console.log(`Prepared ${archive}\nExtracted smoke directory: ${extracted}\nNo publication performed.`);
+if(offlineLab) {
+  node("scripts/offline-lab/build.mjs",extracted,out);
+  node("scripts/offline-lab/test.mjs",out);
+}
+const destination=mkdtempSync(join(root,"dist",`${development?"development-":"candidate-"}${kind}-${version}-${commit.slice(0,8)}-`));
+cpSync(out,destination,{recursive:true});
+assert.deepEqual(hashes(destination),hashes(out),"output differs from tested package");
+console.log(`Prepared ${join(destination,relative(out,archive))}\nExtracted smoke directory: ${extracted}\nNo publication performed.`);
+if(offlineLab) console.log("Offline lab:",join(destination,"offline-lab","START.html"));

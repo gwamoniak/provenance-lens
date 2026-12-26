@@ -22,6 +22,7 @@ This plan follows [the N0–N6 plan](PROVENANCE_LENS_NEXT_EXECPLAN.md). Keep [th
 - [ ] P2 external acceptance — validate maintenance workflows on the candidate ref; review the independent SDK and certificate branches before any merge.
 - [ ] P2 — Restore dependency and certificate maintenance, run both fuzz targets and prepare separate review packets.
 - [ ] P3 — Compare a checked preview with a local original and explain the evidence difference.
+- [x] 2026-12-26 — Offline lab source, native checks and automatic browser gates for both packaged engines added locally. See [reproduction and release procedure](scripts/offline-lab/TEST-DESIGN.md). GitHub execution pending.
 - [ ] P4 — Test the packaged extension through actual browser actions, including Mac installation.
 - [ ] P5 — Make detector measurements traceable and keep registry/vendor work evidence-gated.
 - [ ] P6 — Reconcile documentation and produce a reviewable distribution candidate.
@@ -40,6 +41,8 @@ The browser worker in `extension/background.js` receives menu clicks and message
 
 
 ## Surprises & Discoveries
+
+The lab's negative control produced 20/24 even though the four affected verdict labels matched. The table now names mismatched layer findings separately from verdict mismatches.
 
 **Implementation update.** The clean-source failure and both selection failures below are now regression cases. Windows lacked the native linker, so the existing Fedora WSL environment provided a separate Rust build. The fresh lockfile audit identified 16 matches across seven packages. Upstream marks both earlier Verimago keys untrusted. Do not distribute an updated bundle without reviewing the historical trust transition.
 
@@ -274,6 +277,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 ## Decision Log
 
+- 2026-12-26, offline lab. Generate a portable lab beside each tested archive from its extracted binding and WASM. Use existing Playwright, synthetic vectors and reviewed extension trust; never add the test CA to a shipped package. Run on all regular CI events including tag pushes. No release publishing or change to trust policy.
+
 - 2026-12-20, implementation. Local branch `codex/p0-p1-browser-reliability` depends on the unmerged Brave worker fix and pending blob work. Preserve both in the shared project. Use session observation IDs for retry and revalidate the scan owner with the current content script. Never recover a lost scan by silently turning it into an independent check.
 - 2026-12-20, investigation. Keep P2 operational work and trust changes separate. The audit exit is advisory evidence, not a clean result. No production trust decision was made.
 
@@ -283,6 +288,8 @@ Keep `verify_bytes(bytes, media_type?, trust_anchors_pem?)` and the shared Rust 
 
 
 ## Outcomes & Retrospective
+
+Offline lab: development extension and npm archives were built in Fedora. Their labs ran separately on Windows: 24/24 each in Chromium and Firefox, including report and sample download checks and a separate loopback preview exercise. Fedora CLI: 27/27. Workflow passed actionlint. This is not a clean tagged Ubuntu run or installed-browser acceptance.
 
 
 The clean-source inspector and selection regressions pass locally and in CI. Stopping a scan clears its retried result and leaves an independent selection intact. [P2 maintenance evidence](docs/reviews/P2_IMPLEMENTATION.md) is available with independent local review candidates. The maintenance workflows still need a GitHub run. The trust list is not approved and the SDK fails the package budget. P3 is not part of this change.
