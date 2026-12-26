@@ -7,7 +7,7 @@ Version **0.3.0 is a review candidate**, not a new published release. P0–P7 ar
 - **Browser:** checks selected HTTP(S) or readable page-local blob bytes, not displayed pixels. Scanning is off until the user opts in and grants site access. The inspector compares a page observation with a download without another image request. The browser build checks C2PA locally; it does not run pixel watermark, Claude text, SynthID, registry or heuristic checks.
 - **Native:** C2PA and existing DWT/bzh probes retain their existing scope. P5 connects the production probes to a source-grouped holdout audit. Fixtures verify this workflow; no new accuracy or sensitivity claim is supported.
 - **Trust and dependencies:** C2PA remains at 0.90.13, with the reviewed 28-anchor bundle. The sequence 9 trust candidate and SDK 0.92.10 trial remain separate and unapproved for integration. Prototype registry work does not enable a product client or deployment.
-- **Before release:** disposition the applicable advisory findings and complete human review and the advertised-platform [P4 installed-browser checks](docs/P4_TESTING.md). Local/automated test passes do not cover native menu and permission dialogs, live Gemini, or Mac installation. No publication is authorized by package evidence.
+- **Before release:** disposition the applicable advisory findings and complete human review and the advertised-platform [P9 installed-browser matrix](docs/reviews/P9_INSTALLED_ACCEPTANCE.md). The exact hosted review ZIP passed Windows automation; native menus and permission dialogs, Mac, installed Firefox, and accessibility acceptance remain open. No publication is authorized by package evidence.
 
 ## History — snapshots as recorded at the time
 
