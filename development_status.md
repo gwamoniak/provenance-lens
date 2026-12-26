@@ -2,7 +2,7 @@
 
 ## Current status — 2026-12-26
 
-Version **0.3.0 is a review candidate**, not a new published release. P0–P5 are on GitHub `main` at `847c460`; [post-merge CI](https://github.com/gwamoniak/provenance-lens/actions/runs/51993917860) passed for that revision. P6 is prepared separately on `codex/p6-release-candidate`. Follow the [P0–P6 improvement plan](PROVENANCE_LENS_IMPROVEMENT_EXECPLAN.md) and [P6 review checklist](docs/reviews/P6_RELEASE_CANDIDATE.md).
+Version **0.3.0 is a review candidate**, not a new published release. P0–P7 are on GitHub `main` at `b55d7cd`; [post-merge CI](https://github.com/gwamoniak/provenance-lens/actions/runs/52004469696) passed. The [post-P6 plan](https://github.com/gwamoniak/provenance-lens/blob/codex/post-p6-plan/PROVENANCE_LENS_POST_P6_EXECPLAN.md) tracks the remaining stages. The [P8 dependency evidence](docs/reviews/P8_DEPENDENCIES.md) records current advisory and parser results and what still needs human review.
 
 - **Browser:** checks selected HTTP(S) or readable page-local blob bytes, not displayed pixels. Scanning is off until the user opts in and grants site access. The inspector compares a page observation with a download without another image request. The browser build checks C2PA locally; it does not run pixel watermark, Claude text, SynthID, registry or heuristic checks.
 - **Native:** C2PA and existing DWT/bzh probes retain their existing scope. P5 connects the production probes to a source-grouped holdout audit. Fixtures verify this workflow; no new accuracy or sensitivity claim is supported.
