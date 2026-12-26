@@ -39,7 +39,7 @@ N1/N2 development changes: incomplete watermark checks now remain `not_evaluated
 
 ## Status
 
-See [development status](development_status.md) and the [P0–P6 improvement plan](PROVENANCE_LENS_IMPROVEMENT_EXECPLAN.md). Version 0.3.0 is a review candidate, not a new published release. [P6 review checks](docs/reviews/P6_RELEASE_CANDIDATE.md) cover the artifacts, remaining sign-offs and manual acceptance.
+See [development status](development_status.md) and the [P10 release readiness record](docs/reviews/P10_RELEASE_READINESS.md). Version 0.3.0 is available for review only. Public distribution is on hold.
 
 Use **Compare with downloaded file** to compare a current page result with one local file without retrieving the image again, or **Inspect or compare local files** to examine files offline. [The manual](docs/MANUAL.md#compare-a-page-preview-with-a-download) explains the unsigned receipt and redacted comparison. A verified credential may declare a watermark; that is not an independent detection. See the [Claude capability matrix](docs/CLAUDE_MARKS.md) for what has and hasn’t been tested.
 
@@ -49,7 +49,7 @@ Use **Compare with downloaded file** to compare a current page result with one l
 
 Download **offline-lab-<commit>** from a successful GitHub Actions **ci** run, extract it, and open **START.html**. Click **Run 24 checks**. No Internet, installation or personal images are needed. This tests the packaged verifier, not your installed extension. Use `READ-ME.txt` for the separate right-click and preview exercises.
 
-For the [P4 Mac and Windows installation, comparison and rollback checks](docs/P4_TESTING.md), use **development-extension-<commit>** from a successful P4 branch push. It includes the tested ZIP, its matching evidence and a portable local fixture site. This is a review build only. Maintainers: [candidate test prerequisites](scripts/offline-lab/TEST-DESIGN.md) include Playwright and a test-only TypeScript compiler.
+For installed testing, use the [P9 review bundle and test card](docs/reviews/P9_INSTALLED_ACCEPTANCE.md). The manual Actions artifact contains the exact tested ZIP, its matching evidence and the portable lab. A standalone offline lab contains no installable extension. Maintainers: [candidate test prerequisites](scripts/offline-lab/TEST-DESIGN.md) include Playwright and a test-only TypeScript compiler.
 
 CI checks the native CLI and both packaged engines on pushes (including tags), pull requests and manual runs. Candidate packaging requires Chromium and Firefox via Playwright. See the [lab design and setup](scripts/offline-lab/TEST-DESIGN.md) for reproduction, release checks and limits.
 

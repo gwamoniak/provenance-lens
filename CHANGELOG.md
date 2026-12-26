@@ -8,7 +8,7 @@
 - Registry prototype parser/publication hardening (product lookup remains gated).
 - Corrected calibration uncertainty and source-group audit tooling; isolated, size/anchor/content-checked packaging with build evidence and both declared licenses.
 
-Human trust-boundary reviews, independent holdout expansion, current trust-list review and installed-extension release checks are still required. No store/npm release has occurred.
+0.3.0 remains a review candidate. The [release readiness record](docs/reviews/P10_RELEASE_READINESS.md) tracks advisory decisions, separate trust-list and SDK reviews, and hands-on platform acceptance. Independent holdout expansion is required for stronger detector claims, not for reviewing the current capability. No 0.3.0 store or npm release has been authorized.
 
 ## 0.2.0 — 2026-07-18 (the post-wedge upgrades, U1–U7)
 

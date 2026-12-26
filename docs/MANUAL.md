@@ -119,7 +119,7 @@ Parse the `verdict` id and branch on the exit code; display the `phrase` verbati
 
 ## The browser extension
 
-Use the [installer and rollback guide](P4_TESTING.md) to load the identified candidate ZIP in Brave, Chrome or Firefox (128 or newer). No Rust toolchain is needed to load an extracted ZIP. Firefox’s temporary add-on must be loaded again after a restart.
+Use the [P9 matrix and review download](reviews/P9_INSTALLED_ACCEPTANCE.md) and the [installer and rollback guide](P4_TESTING.md) to test the identified candidate ZIP in a disposable Brave, Chrome or Firefox profile. No Rust toolchain is needed to load an extracted ZIP. The Firefox manifest declares a 128 minimum; temporary installs must be loaded again after a restart. These are review instructions, not a claim that the manual platform checks or store review have passed.
 
 ### Verifying one image (no permissions beyond the click)
 
@@ -149,7 +149,7 @@ The most recent selection is held in extension session storage, including the im
 
 ## The npm package
 
-The engine is packaged as `@provenance-lens/verify-wasm` (`sh scripts/package_npm.sh` → tarball in `dist/`). API, JSON shape, and wording are identical to everything above; usage examples for Node and bundlers are in the package README (`crates/provenance-wasm/README.md`). Remember the trust-anchor rule: pass a PEM bundle, or nothing can verify as trusted.
+The WebAssembly engine is packaged as `@provenance-lens/verify-wasm` (`sh scripts/package_npm.sh` → tarball in `dist/`). The 0.3.0 tarball is for local review, not a registry release. It exposes the same report shape and verdict wording, but does not include the native CLI's optional watermark detectors or a built-in trust policy. For usage in Node and bundlers see the [package README](../crates/provenance-wasm/README.md). Pass a reviewed PEM bundle to verify a chain as trusted.
 
 ## Building and testing from source
 
