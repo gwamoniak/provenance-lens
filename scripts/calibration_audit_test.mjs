@@ -45,13 +45,27 @@ assert.throws(()=>audit({samples:[sample],results:[row]},".",()=>Buffer.from("a"
 
 // Synthetic complete and incomplete 3,000-source ledgers: no corpus claim.
 const ids = Array.from({length:3000}, (_,i)=>String(i));
-const many={run:{...plan.run,detectors:{[detector]:null}},samples:ids.map(id=>({
+const many={run:{...plan.run,purpose:"clean-fpr",detectors:{[detector]:null}},samples:ids.map(id=>({
   ...sample,path:id,source_id:id,sha256:hash(id),primary:true
 }))};
 const rows=many.samples.map(({source_id,sha256})=>({...row,source_id,sha256,observed_sha256:sha256}));
-const gate=results=>audit({...many,results},".",file=>Buffer.from(file.split(/[\\/]/).at(-1))).detectors[0];
-assert.equal(gate(rows).numerical_target_met,true);
-assert.equal(gate(rows.slice(1)).numerical_target_met,false);
-assert.equal(gate([{...rows[0],source_dirty:true},...rows.slice(1)]).numerical_target_met,false);
-assert.equal(gate([{...rows[0],outcome:"hit"},...rows.slice(1)]).numerical_target_met,false);
+const readId=file=>Buffer.from(file.split(/[\\/]/).at(-1));
+const frozen = hash(JSON.stringify(many));
+const bound = rows.map(r=>({...r,plan_sha256:frozen}));
+const gate=results=>audit({...many,results},".",readId,frozen).detectors[0];
+const legacy={...many,run:{...many.run,purpose:undefined},results:rows};
+assert.equal(audit(legacy,".",readId).detectors[0].numerical_target_met,false);
+assert.throws(()=>audit({...many,results:rows},".",readId),/plan digest/);
+assert.throws(()=>audit({...plan,run:{...plan.run,purpose:"unknown"}},"."),/invalid run purpose/);
+assert.throws(()=>gate(rows),/plan digest/);
+assert.throws(()=>gate([{...bound[0],plan_sha256:hash("other")},...bound.slice(1)]),/plan digest/);
+assert.equal(gate(bound).numerical_target_met,true);
+assert.equal(gate(bound.slice(1)).numerical_target_met,false);
+assert.equal(gate([{...bound[0],source_dirty:true},...bound.slice(1)]).numerical_target_met,false);
+assert.equal(gate([{...bound[0],outcome:"hit"},...bound.slice(1)]).numerical_target_met,false);
+const rehearsal={...many,run:{...many.run,purpose:"rehearsal"}};
+const rehearsalHash=hash(JSON.stringify(rehearsal));
+const rehearsed=audit({...rehearsal,results:rows.map(r=>({...r,plan_sha256:rehearsalHash}))},".",readId,rehearsalHash);
+assert.equal(rehearsed.detectors[0].numerical_target_met,false);
+assert.equal(rehearsed.detectors[0].upper_one_sided_95,null);
 console.log("Calibration audit: grouping, split leakage, digests, missing/unavailable and exact confidence bounds pass.");

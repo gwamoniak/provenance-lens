@@ -1,11 +1,11 @@
 # Development status — Provenance Lens
 
-## Current status — 2026-12-26
+## Current status — 2026-12-27
 
-Version **0.3.0 is a review candidate; public distribution is on hold**. GitHub `main` at `e8747c0` contains the P9 evidence, and its [post-merge CI](https://github.com/gwamoniak/provenance-lens/actions/runs/52011950769) passed. The [P10 release readiness record](docs/reviews/P10_RELEASE_READINESS.md) identifies the exact review bundle and gaps by channel. The [post-P6 plan](https://github.com/gwamoniak/provenance-lens/blob/codex/post-p6-plan/PROVENANCE_LENS_POST_P6_EXECPLAN.md) tracks remaining stages.
+Version **0.3.0 is a review candidate; public distribution is on hold**. The [P10 release readiness record](docs/reviews/P10_RELEASE_READINESS.md) merged at `805f764` and [post-merge CI](https://github.com/gwamoniak/provenance-lens/actions/runs/52015923324) passed. The [post-P6 plan](https://github.com/gwamoniak/provenance-lens/blob/codex/post-p6-plan/PROVENANCE_LENS_POST_P6_EXECPLAN.md) tracks remaining stages.
 
 - **Browser:** checks selected HTTP(S) or readable page-local blob bytes, not displayed pixels. Scanning is off until the user opts in and grants site access. The inspector compares a page observation with a download without another image request. The browser build checks C2PA locally; it does not run pixel watermark, Claude text, SynthID, registry or heuristic checks.
-- **Native:** C2PA and existing DWT/bzh probes retain their existing scope. P5 connects the production probes to a source-grouped holdout audit. Fixtures verify this workflow; no new accuracy or sensitivity claim is supported.
+- **Native:** [P11 rehearsal and sourcing guide](docs/reviews/P11_DETECTOR_EVIDENCE.md) records a reproducible bzh false positive on an unwatermarked synthetic pattern. Plan-bound evidence checks are in place; independent clean and genuine bzh-positive studies remain open. No new accuracy claim.
 - **Trust and dependencies:** C2PA remains at 0.90.13, with the reviewed 28-anchor bundle. The sequence 9 trust candidate and SDK 0.92.10 trial remain separate and unapproved for integration. Prototype registry work does not enable a product client or deployment.
 - **Before release:** disposition the applicable [P8 advisory findings](docs/reviews/P8_DEPENDENCIES.md), complete human review and fill the [P9 installed-browser matrix](docs/reviews/P9_INSTALLED_ACCEPTANCE.md) for each advertised platform. The hosted ZIP passed Windows automation; native menus and permission dialogs, Mac, installed Firefox, and accessibility acceptance remain open. No publication is authorized by package evidence.
 

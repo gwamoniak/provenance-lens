@@ -101,11 +101,14 @@ Use a clean checkout and keep the plan and evidence local, outside the checkout 
 
     "run": {
       "id": "holdout-01",
+      "purpose": "clean-fpr",
       "revision": "<full git rev-parse HEAD>",
       "detectors": { "stable-diffusion-invisible-watermark": null }
     }
 
 To request bzh, also add `"imatag-stable-signature-bzh": "4f7d80027d5d7ecf5c176fabc3d86c8ccd791cc5c830d23a96114425cd1f3e57"` under detectors. Use the existing reviewed model only. Review acquisition records, licenses, clean labels, split leakage and near duplicates first. Keep an immutable copy of the plan before any results are seen.
+
+**P11:** Set `run.purpose` to `rehearsal` for practice (no bound or passing target), or `clean-fpr` only for a reviewed negative study. Never use this workflow for sensitivity. Legacy plans without a purpose remain descriptive only. Run the preflight with no embedded results; stop on a nonzero exit. It now rejects missing or changed primaries. Save its `plan_sha256` independently before probing. Every new row binds to those exact plan bytes, including labels, permissions, source groups and purpose. Even whitespace or line-ending changes require the original plan to replay. Use a fresh output filename, never overwrite a run, and compare the final digest to the saved one. A digest is not a signature or evidence of when the plan was frozen.
 
     node scripts/calibration_audit.mjs path/to/holdout.json
     cargo run --release --locked -p provenance-core --example measure_fpr -- --manifest path/to/holdout.json > target/holdout.ndjson
@@ -127,9 +130,11 @@ The target of at least 3,000 reviewed independent held-out clean sources and gen
 - `imatag-stable-signature-bzh`: **0 / 2,800** (the same DIV2K corpus;
   the vendor's card states ~1/1000; this observation does not establish a lower population rate).
 
-Combined with the transformed `clean` sets above (800 variants each,
-0 hits), no false positive has been observed from either detector on any
-corpus this project has measured.
+Those historical sets and their transformed `clean` variants (800 each)
+had no observed false positives. **A later [P11 rehearsal](reviews/P11_DETECTOR_EVIDENCE.md)
+found a bzh false positive** on the unwatermarked synthetic pattern
+`watermark/clean_base.png`. This counterexample is outside the historical
+photo sets. Neither the old counts nor this fixture establish a population rate.
 
 ## PDQ (registry plan, G1 — the Layer-3 lookup hash)
 
@@ -184,7 +189,7 @@ for any reason — yields no finding at all, never a hint of authenticity.
   tables, is a narrow measured indication, not certainty: no false positive
   was observed in these particular samples; false positives remain possible.
 - **The bzh classifier is the sturdier detector** (30–85% TPR across the
-  battery, still 0 measured false positives). Two honest caveats. First,
+  battery, with a known synthetic false positive outside that battery). First,
   our watermarked set is VAE-roundtripped *photographs* — a proxy; real
   bzh deployments watermark SDXL *generations*, where the vendor's own
   performance has not been measured here. Second, the curious crop80 result (85%,

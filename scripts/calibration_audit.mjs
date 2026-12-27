@@ -46,12 +46,14 @@ function checkBytes(file) {
   } finally { closeSync(fd); }
 }
 
-export function audit(manifest, base, read) {
+export function audit(manifest, base, read, planSha256 = null) {
   assert.ok(Array.isArray(manifest.samples) && manifest.samples.length > 0,"samples required");
   const {run, results = []} = manifest;
   assert.ok(Array.isArray(results),"results must be rows");
   assert.ok(run || results.length === 0,"run required for results");
   if (run) {
+    assert.ok([undefined,"rehearsal","clean-fpr"].includes(run.purpose),"invalid run purpose");
+    if (planSha256 !== null) assert.match(planSha256,digest);
     assert.ok(typeof run.id === "string" && run.id.trim(),"run ID required");
     assert.match(run.revision,/^[a-f0-9]{40}$/,"full code revision required");
     assert.ok(run.detectors && typeof run.detectors === "object","requested detectors required");
@@ -78,7 +80,9 @@ export function audit(manifest, base, read) {
       primary.set(s.source_id,s.sha256);
       inputs.set(s.source_id,observed === s.sha256);
     }
-    if (!run || s.primary !== true) assert.equal(observed,s.sha256,"bytes changed or could not verify");
+    // Fail intake before inference. After a run, retain failed primary reads in coverage.
+    if (manifest.results === undefined || s.primary !== true)
+      assert.equal(observed,s.sha256,"bytes changed or could not verify");
     assert.ok(!sources.has(s.source_id) || sources.get(s.source_id)===s.split,"source crosses calibration/holdout");
     assert.ok(!hashes.has(s.sha256) || hashes.get(s.sha256)===s.source_id,"identical bytes assigned different source IDs");
     sources.set(s.source_id,s.split); hashes.set(s.sha256,s.source_id);
@@ -88,6 +92,10 @@ export function audit(manifest, base, read) {
   const detectors = new Map(Object.keys(run?.detectors ?? {}).map(id=>[id,new Map()]));
   let dirty = false;
   for(const r of results) {
+    if (run.purpose !== undefined || r.plan_sha256 !== undefined) {
+      assert.ok(planSha256,"frozen plan digest required");
+      assert.equal(r.plan_sha256,planSha256,"plan digest mismatch");
+    }
     const rows=detectors.get(r.detector);
     assert.ok(rows,"unrequested detector");
     assert.ok(primary.has(r.source_id),"result must belong to a primary holdout source");
@@ -117,23 +125,26 @@ export function audit(manifest, base, read) {
   }
   const unverified_inputs=[...inputs.values()].filter(ok=>!ok).length;
   return { files:manifest.samples.length, independent_source_groups_claimed:sources.size, holdout_source_groups:holdout,
-    run:run ?? null, source_dirty:dirty, unverified_inputs,
+    run:run ?? null, plan_sha256:planSha256, source_dirty:dirty, unverified_inputs,
     warning:"Source identity, licensing, negative labels and independence need human review. Rows are unsigned observations, not proof the probe ran.",
     detectors:[...detectors].map(([detector,rows])=>{
       const outcomes=[...rows.values()];
       const hits=outcomes.filter(x=>x==="hit").length, negatives=outcomes.filter(x=>x==="negative").length;
-      const completed=hits+negatives, upper=completed ? upper95(hits,completed) : null;
+      const completed=hits+negatives, upper=completed && run.purpose!=="rehearsal" ? upper95(hits,completed) : null;
       return {detector,hits,negatives,completed,unavailable:rows.size-completed,missing:holdout-rows.size,
         total:holdout,coverage:completed/holdout,upper_one_sided_95:upper,
-        numerical_target_met:!dirty && unverified_inputs===0 && completed>=3000 && completed===holdout && upper<0.001};
+        numerical_target_met:run.purpose==="clean-fpr" && !dirty && unverified_inputs===0 &&
+          completed>=3000 && completed===holdout && upper<0.001};
     }) };
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const file=resolve(process.argv[2] || "corpus-manifest.json");
-  const manifest=JSON.parse(readFileSync(file,"utf8"));
+  const bytes=readFileSync(file);
+  const manifest=JSON.parse(bytes.toString("utf8"));
+  const planSha256=manifest.results===undefined ? createHash("sha256").update(bytes).digest("hex") : null;
   if (process.argv[3]) {
     assert.equal(manifest.results,undefined,"do not mix embedded and external results");
     manifest.results=readFileSync(process.argv[3],"utf8").split(/\r?\n/).filter(line=>line.trim()).map(line=>JSON.parse(line));
   }
-  console.log(JSON.stringify(audit(manifest,dirname(file)),null,2));
+  console.log(JSON.stringify(audit(manifest,dirname(file),undefined,planSha256),null,2));
 }

@@ -30,7 +30,7 @@ const samples = files.map(([path, fixture, , reason], i) => {
   return {path,sha256:digest(readFileSync(source)),source_id:"fixture-"+i,split:"holdout",
     primary:true,source:fixture,license:"repository fixture",clean_basis:"test input only; not a clean study"};
 });
-const plan = {run:{id:"wiring-test",revision:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
+const plan = {run:{id:"wiring-test",purpose:"rehearsal",revision:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
   detectors:{[dwt]:null,[bzh]:model}},samples};
 const manifest=join(dir,"plan.json"), args=["--manifest",manifest];
 if (process.argv.includes("--wrong-model")) {
@@ -49,7 +49,7 @@ for (const [i,[,,outcome,reason]] of files.entries()) {
     ["unavailable",outcome!=="unavailable" || reason==="probe_unavailable" ? "model_unavailable" : reason]);
   if (process.argv.includes("--wrong-model")) assert.equal(optional.observed_model_sha256,digest("not an ONNX model"));
 }
-const report=audit({...plan,results},dir);
+const report=audit({...plan,results},dir,undefined,digest(readFileSync(manifest)));
 assert.equal(report.unverified_inputs,3);
 assert.deepEqual(report.detectors.map(r=>[r.hits,r.negatives,r.unavailable,r.missing,r.total,r.numerical_target_met]),
   [[1,1,5,0,7,false],[0,0,7,0,7,false]]);
@@ -58,3 +58,49 @@ writeFileSync(badRevision,JSON.stringify({...plan,run:{...plan.run,revision:"0".
 assert.throws(()=>execFileSync(binary,["--manifest",badRevision],{encoding:"utf8",stdio:"pipe",timeout:10_000}),
   e=>e.status===2 && e.stdout==="" && /does not match source checkout/.test(e.stderr));
 console.log("Production probe → audit: hit, negative, decode, read, size, digest, dimension and model cases passed.");
+
+// Separate intake rehearsal. The crop is a sibling, not another trial.
+const intake = [
+  ["watermark/clean_base.png","pattern",true,"repository fixture"],
+  ["pdq/nonsquare.png","pattern",false,"repository fixture"],
+  ["watermark/bzh/not_watermarked.png","vendor",true,"IMATAG MIT"]
+].map(([source,source_id,primary,license])=>{
+  const path=resolve(vectors,source);
+  return {path,source_id,primary,license,source,split:"holdout",
+    clean_basis:"test input only",sha256:digest(readFileSync(path))};
+});
+const trial={run:{...plan.run,id:"intake-test"},samples:intake};
+const frozen=join(dir,"intake.json"), log=join(dir,"intake.ndjson");
+const review=(...args)=>JSON.parse(execFileSync(process.execPath,["scripts/calibration_audit.mjs",...args],
+  {encoding:"utf8",stdio:"pipe"}));
+for (const path of [join(dir,"absent.png"),intake[1].path]) {
+  writeFileSync(frozen,JSON.stringify({...trial,samples:[{...intake[0],path},intake[2]]}));
+  assert.throws(()=>review(frozen),e=>e.status!==0 && /bytes changed or could not verify/.test(e.stderr));
+}
+writeFileSync(frozen,JSON.stringify(trial));
+const preflight=review(frozen);
+assert.equal(preflight.holdout_source_groups,2);
+const localModel=process.argv.includes("--with-model") && process.env.PROVENANCE_LENS_BZH_ONNX;
+if (process.argv.includes("--with-model")) assert.ok(localModel,"PROVENANCE_LENS_BZH_ONNX required");
+const probe=["--manifest",frozen];
+if (localModel) probe.push("--model",localModel);
+writeFileSync(log,execFileSync(binary,probe,{timeout:60_000}));
+const checked=review(frozen,log);
+assert.equal(checked.plan_sha256,preflight.plan_sha256);
+for(const r of checked.detectors) {
+  assert.equal(r.total,2);
+  assert.equal(r.missing,0);
+  assert.equal(r.completed,(r.detector===dwt || localModel) ? 2 : 0);
+  assert.equal(r.numerical_target_met,false);
+  assert.equal(r.upper_one_sided_95,null);
+}
+if (localModel) {
+  const rows=readFileSync(log,"utf8").trim().split(/\r?\n/).map(line=>JSON.parse(line));
+  // Known false positive on the synthetic pattern; never count this as independent evidence.
+  assert.deepEqual(rows.filter(r=>r.detector===bzh).map(r=>[r.source_id,r.outcome]),
+    [["pattern","hit"],["vendor","negative"]]);
+}
+const altered=join(dir,"relabeled.json");
+writeFileSync(altered,JSON.stringify({...trial,run:{...trial.run,purpose:"clean-fpr"}}));
+assert.throws(()=>review(altered,log),e=>e.status!==0 && /plan digest mismatch/.test(e.stderr));
+console.log("Rehearsal only; missing file, sibling swap and relabeling rejected.",checked.detectors);

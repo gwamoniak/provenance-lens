@@ -79,11 +79,17 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         _ => super::usage(),
     };
     let bytes = read_bounded(manifest, MAX_ASSET_BYTES).map_err(|e| e.to_string())?;
+    let plan_sha256 = hash(&bytes);
     let plan: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
     if plan.get("results").is_some() {
         return Err("probe requires a plan without embedded results".into());
     }
     let run = &plan["run"];
+    if let Some(purpose) = run.get("purpose") {
+        if !matches!(purpose.as_str(), Some("rehearsal" | "clean-fpr")) {
+            return Err("invalid run purpose".into());
+        }
+    }
     let run_id = field(run, "id")?;
     let revision = git(&["rev-parse", "HEAD"])?;
     if field(run, "revision")? != revision {
@@ -183,7 +189,7 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
             };
             let row = json!({
                 "source_id": source, "sha256": expected, "observed_sha256": observed,
-                "run_id": run_id, "revision": revision, "source_dirty": source_dirty,
+                "run_id": run_id, "plan_sha256": plan_sha256, "revision": revision, "source_dirty": source_dirty,
                 "detector": detector, "model_sha256": model,
                 "observed_model_sha256": if detector == BZH { observed_model.as_deref() } else { None },
                 "outcome": outcome.0, "reason": outcome.1, "detail": outcome.2,

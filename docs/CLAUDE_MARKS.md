@@ -1,6 +1,6 @@
 # Claude marks: what Provenance Lens can check
 
-Capability snapshot: 2026-09-17, N3 candidate. This documents local implementation and fixtures, not new vendor access. The official article [How Claude marks AI-generated content](https://support.claude.com/en/articles/16266773-how-claude-marks-ai-generated-content) was inspected in August 2026; its current availability claims have not been refreshed here.
+Capability snapshot: 2026-09-17, N3 candidate. [P11 access check](reviews/P11_DETECTOR_EVIDENCE.md) on 2026-12-27: [Anthropic](https://support.claude.com/en/articles/16266773-how-claude-marks-ai-generated-content) describes private-preview text detection for eligible organizations, separate from its file Content Checker. No project access or text detector integration is established.
 
 Claude's exported-file Content Credentials and its text watermark are different mechanisms. A signed statement may describe processing, including proofreading, translation, or conversion; it does not establish original authorship of every part. Missing credentials or watermark signals never establish human authorship.
 
