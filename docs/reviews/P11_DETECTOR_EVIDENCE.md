@@ -1,11 +1,85 @@
 # P11 — Detector evidence, 2026-12-27
 
-**Decision: keep current scope.** The offline rehearsal passed, but the
-optional bzh model flagged a known unwatermarked pattern. No new population
-false-positive or sensitivity estimate. No new browser detection, release
-authorization, trust change or SDK change.
+**Decision: keep current scope.** In the frozen 3,000-image run, DWT had
+zero hits and narrowly passed the numerical gate under its independence
+assumption. IMATAG bzh had five hits and did not pass. All five are eclipse
+images; two show the same event. The DWT result is not an independence-validated
+population claim. Neither result establishes sensitivity or authorizes new
+browser detection, trust or SDK changes, or a release.
 
-## What ran
+## Frozen Open Images run
+
+On 2026-12-27 the approved v2 manifest was run once offline against both
+detectors, on the clean checkout at `16ac26f20d8a6de273bc75eafc27fc767a441585`.
+The 3,000 archived JPEGs represent 3,000 screened source groups: 2,877
+retained from the initial pool and 123 replacements selected before scoring.
+One primary per group was used. Historical source and exact-byte evidence
+support treating these files as negatives for the two targeted watermarks;
+neither the historical evidence nor a detector result establishes human
+authorship. Intake preceded the code commit; this is not retrospective
+preregistration. Vendor training overlap is unknown.
+
+| Detector | Hits | Negatives | Unavailable | Missing | Observed hit rate | One-sided 95% upper bound | Numerical gate |
+|---|---:|---:|---:|---:|---:|---:|---|
+| DWT | 0 | 3,000 | 0 | 0 | 0% | 0.09981% | Met under model assumptions |
+| IMATAG bzh | 5 | 2,995 | 0 | 0 | 0.16667% | 0.35011% | Not met |
+
+Each detector completed 3,000/3,000 checks. The manifest-bound audit and an
+independent tally agreed on all 6,000 rows, zero unverified inputs, and the
+exact binomial bounds. The gate requires full coverage and an upper bound
+strictly below 0.1% **per detector**. These bounds assume independent trials
+and valid negative labels. Do not pool detectors, interpret zero observed
+hits as zero error, or apply the bounds to a broader population.
+
+Local run evidence (not tracked or distributed): `RESULTS.md`, `audit.json`,
+`reconciled.json`, `results.ndjson` and `runtime.txt` under
+`target/p11-offline-run.548nhD8G/`. The immutable v2 intake and attribution
+packet is in `D:/sandbox/images/p11-openimages-v1/review-v2/`. Run environment:
+Fedora WSL with only loopback, Rust 1.97.1, offline locked release build
+(opt-level 3, LTO disabled), Node 24.18.0 for the audit. The detector
+exited 0 with no stderr.
+
+- Frozen manifest SHA-256: `67dea2442bb234b7ca2c207e7edd493fa66d32735ef0dac54d5c46e59e5b6d2d`.
+- Result log SHA-256: `965cda611d7c93a933940a2d2777e1f8319777eb44b1e276a460f33af5ab8305`.
+- Cargo.lock SHA-256: `f3e9323e036657a506215dc56fd1f7531af80e6c61e9515a98ed516b2e71b463`.
+- ONNX SHA-256: `4f7d80027d5d7ecf5c176fabc3d86c8ccd791cc5c830d23a96114425cd1f3e57`.
+
+### Review of the five bzh hits
+
+All five are from the initial intake, with different Flickr accounts and
+camera models. Each local JPEG decoded and matched the archival Open Images
+size and MD5, Commons original SHA-1, and the frozen and observed SHA-256
+in both detector rows. The cached Commons revisions retained the matching
+historical CC BY 2.0 review. DWT was negative on all five. No changed input,
+model mismatch or unavailable result explains the bzh hits.
+
+| Open Images ID | Scene from saved source record | Camera in EXIF |
+|---|---|---|
+| [`fa31f050e9673345`](https://commons.wikimedia.org/w/index.php?oldid=1322458417) | 2011-06-15 lunar eclipse, Germany | Pentax K200D |
+| [`5ca9b17f4623ffaa`](https://commons.wikimedia.org/w/index.php?oldid=1322483398) | 2015-09-28 lunar eclipse | Canon EOS 5D Mark II |
+| [`a936663cc66ef2e0`](https://commons.wikimedia.org/w/index.php?oldid=1322459555) | 2011-06-15 lunar eclipse, Italy | Canon PowerShot G11 |
+| [`31be9bde16fd52b4`](https://commons.wikimedia.org/w/index.php?oldid=1110470614) | 2012-11-13/14 solar eclipse, Australia | Nikon D5100 |
+| [`6df3288942e723d8`](https://commons.wikimedia.org/w/index.php?oldid=1323338025) | 2004-10-28 lunar eclipse, United States | Kodak DX4530 |
+
+The original byte matches and historical records support treating all five
+as false positives **under the study's negative-label basis**. A classifier
+hit is not evidence that these images actually carry bzh. The Italy record
+has a one-day capture-date discrepancy between EXIF and Commons; that does
+not affect the byte identity or the archival negative-label basis. The
+event labels in the table come from the saved Commons categories.
+
+The eclipse concentration is a post-run observation, not a causal finding
+or a prespecified subtype rate. A scan of the frozen Commons categories
+found 16 selected rows with an explicit solar or lunar eclipse category,
+including eclipse-viewer scenes; 11 of those rows were bzh-negative. The two
+2011 views are separate captures of the same event. This exposes a limit of
+uploader and duplicate grouping and weakens the independence assumption
+for both detectors. Keep all outcomes and denominators unchanged. If a
+future study investigates this pattern, freeze an event-grouped sample and
+matched non-eclipse controls separately before scoring; do not retune on
+this cohort or count it as a new holdout.
+
+## What ran in rehearsal
 
 Based on [green P10 main](https://github.com/gwamoniak/provenance-lens/actions/runs/52015923324)
 at `805f7649f81e3953b29e5ae8df0ea392338a33d0`, with local P11 edits
@@ -57,7 +131,7 @@ Preflight rejects absent and swapped inputs. Post-run audit checks the
 SHA-256 of the entire frozen plan against every new row, rejects a relabeled
 rehearsal and preserves unavailable outcomes. See the [run format](../CALIBRATION.md#prespecified-holdout-workflow-p5).
 
-## How to obtain the missing inputs
+## Sourcing protocol and remaining positive evidence
 
 1. **Clean originals:** start with the [Open Images validation index (CSV)](https://storage.googleapis.com/openimages/2018_04/validation/validation-images-with-rotation.csv).
    The metadata endpoint responded HTTP 200, 15,245,485 bytes, last modified
