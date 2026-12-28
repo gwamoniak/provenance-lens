@@ -35,7 +35,10 @@ would require qualifying all but six remaining solar events and all
 but twelve lunar events. The sample falls short; it was not an
 exhaustive search. A better matcher alone cannot close this gap.
 
-**Proposed second pass, pending approval:** freeze sources, query
+**Second pass completed:** see the [metadata-only results](P15_METADATA_PASS_2.md).
+The expanded sample did not support either quota. Keep collection and
+scoring on hold. The following limits governed the proposed follow-up:
+freeze sources, query
 variants, per-source request and record caps, retry limits and retention
 before querying. Try alternate event names, adjacent local dates and
 deeper categories. Expand non-eclipse control searches for both bodies.
