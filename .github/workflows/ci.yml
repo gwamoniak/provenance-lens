@@ -63,6 +63,7 @@ jobs:
           node scripts/page_blob_test.mjs
           node scripts/inspect_test.mjs
           node scripts/calibration_audit_test.mjs
+          node scripts/p15_test.mjs
           node scripts/package_checks_test.mjs
           node scripts/candidate_evidence_test.mjs
           bash scripts/maintenance_review_test.sh

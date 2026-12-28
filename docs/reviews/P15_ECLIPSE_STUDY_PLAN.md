@@ -10,8 +10,8 @@ authorize collection or inference, revise P11 results, or change the
 ## Decision after the first metadata pass
 
 **Hold image collection and scoring.** Keep the proposed 50 solar +
-50 lunar pairs. Sol's next deliverable is an offline, synthetic test
-suite and a reproducible metadata checker, not a detector run.
+50 lunar pairs. The [offline implementation review](P15_OFFLINE_REVIEW.md)
+records synthetic checks only, not a detector run.
 See [Sol's implementation and test checklist](#sol-implementation-and-test-checklist).
 
 The [first feasibility pass](P15_METADATA_FEASIBILITY.md) evaluated the
@@ -260,9 +260,9 @@ unpaired manifest workflow.
 
 ## Sol: implementation and test checklist
 
-These are **requested tests, not passing results**. Implement A and B
-first. C is a separate offline analysis change before any execution
-proposal. Use synthetic JSON records and mock responses only. No live
+These are the acceptance criteria for A/B and the separate C analysis
+module. See the [local results](P15_OFFLINE_REVIEW.md) for what was
+tested. Use synthetic JSON records and mock responses only. No live
 API calls, images, thumbnails, model files, detector calls, personal
 libraries or P11 result rows. No changes to the browser or detector
 runtime. Keep the trust list and SDK in separate reviews.
@@ -328,11 +328,11 @@ Do not treat simulated results as evidence of runtime parity.
 
 ### Delivery and acceptance
 
-- [ ] Sol: provide a single command, `node scripts/p15_test.mjs`,
+- [x] Sol: provide a single command, `node scripts/p15_test.mjs`,
   using Node built-ins and synthetic fixtures. A clean checkout with no
   model or local corpus must run it offline. Fail nonzero on any unmet
   expectation. Include the case IDs in failures.
-- [ ] Add that command beside `node scripts/calibration_audit_test.mjs`
+- [x] Add that command beside `node scripts/calibration_audit_test.mjs`
   in the [normal CI job](../../.github/workflows/ci.yml). Keep the
   existing audit tests intact. Do not depend on the optional model job
   or upload study records. Document the schema, command, fixture
